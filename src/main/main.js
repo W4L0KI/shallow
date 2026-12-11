@@ -144,7 +144,7 @@ function allGames() {
 
 const ART_RETRY_MS = 6 * 3600 * 1000;
 // Bump when image sources improve: games still missing art are retried right away.
-const ART_VERSION = 3;
+const ART_VERSION = 4;
 
 // Images to (re)download: never fetched, a file vanished from disk, or something is still missing
 // (retried every few hours, sources get new art and the network may have failed).

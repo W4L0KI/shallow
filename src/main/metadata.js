@@ -264,11 +264,35 @@ async function wikipediaCover(name) {
   const url =
     'https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=1' +
     `&gsrsearch=${encodeURIComponent(name + ' video game')}` +
-    '&prop=pageimages|extracts|langlinks&lllang=fr&exintro=1&explaintext=1&exsentences=2&piprop=original&pilicense=any';
+    '&prop=pageimages|extracts|langlinks|pageprops&lllang=fr&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=2&piprop=original&pilicense=any';
   const data = await getJson(url);
   const page = data.query && Object.values(data.query.pages)[0];
   if (!page || !page.original || !sameEpisode(name, page.title)) return null;
-  return { description: (await frenchExtract(page)) || page.extract || '', urls: { cover: [page.original.source], hero: [], logo: [] } };
+  return {
+    description: (await frenchExtract(page)) || page.extract || '',
+    urls: { cover: [page.original.source], hero: await officialSiteArt(page.pageprops && page.pageprops.wikibase_item), logo: [] },
+  };
+}
+
+// Background for a game Wikipedia only has a cover for: the share image (og:image) of its official
+// website, found through Wikidata ("official website", P856). Usually the game's landscape key art.
+async function officialSiteArt(qid) {
+  if (!qid) return [];
+  try {
+    const wd = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`, 1);
+    const entity = wd.entities && Object.values(wd.entities)[0];
+    const claim = entity && entity.claims && (entity.claims.P856 || [])[0];
+    const site = claim && claim.mainsnak && claim.mainsnak.datavalue && claim.mainsnak.datavalue.value;
+    if (!site) return [];
+    const res = await fetch(site, { headers: { 'User-Agent': UA } });
+    if (!res.ok) return [];
+    const html = (await res.text()).slice(0, 4e6);
+    const meta = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>/i);
+    const content = meta && meta[0].match(/content=["']([^"']+)["']/i);
+    return content ? [new URL(content[1].replace(/&amp;/g, '&'), res.url || site).href] : [];
+  } catch {
+    return [];
+  }
 }
 
 // The same article on French Wikipedia, for a description in French (the cover stays the English one).
