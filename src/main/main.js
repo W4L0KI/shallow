@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 const { Library, importKey } = require('./library');
 const { STORES, refreshInstalledPrograms } = require('./stores');
 const { Launcher } = require('./launcher');
-const { fetchArt, steamSearch, garbled, cleanDescription } = require('./metadata');
+const { fetchArt, steamSearch, sameEpisode, garbled, cleanDescription } = require('./metadata');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'media', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -152,6 +152,8 @@ function needsArt(g, sourcesChanged) {
   if (!g.artFetched) return true;
   const gone = (p) => p && !fs.existsSync(p);
   if (gone(g.cover) || gone(g.hero) || gone(g.logo)) return true;
+  // Art of another episode ("GTA VI" got GTA V's): fetch the right one, unless the user picked it.
+  if (g.steamName && !sameEpisode(g.name, g.steamName) && !(g.custom && g.custom.cover)) return true;
   const incomplete = !g.cover || !g.hero;
   return incomplete && !(g.custom && g.custom.cover && g.custom.hero) && (sourcesChanged || Date.now() - (g.artTriedAt || 0) > ART_RETRY_MS);
 }
