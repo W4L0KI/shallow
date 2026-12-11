@@ -17,7 +17,7 @@ Pour mettre à jour, télécharge la dernière version et installe-la par-dessus
 - **Bibliothèque** : détecte les jeux de tes dossiers et leur exécutable
 - **Tous tes launchers** : Steam, Epic Games, EA app, Ubisoft Connect, Riot Games, Battle.net, GOG et Xbox. Les jeux installés sont importés automatiquement et se lancent via leur launcher (connexion, mises à jour, anti-triche). Un interrupteur par launcher dans les Paramètres
 - **Jaquettes automatiques** : covers, fonds, logos et descriptions, re-téléchargés tout seuls s'ils manquent
-- **Historique** : chaque session est enregistrée (temps sur 7 jours, série de jours, graphique, top du mois)
+- **Historique** : chaque session est enregistrée, même quand le jeu est lancé depuis Steam, Epic ou un autre launcher (temps sur 7 jours, série de jours, graphique, top du mois)
 - **Récap** : bilan du mois ou de l'année (jeu phare, classement, habitudes de jeu)
 - **Journal** : une note pour chaque session
 - **Notes et objectif** par jeu, avec une barre de progression vers le temps visé
