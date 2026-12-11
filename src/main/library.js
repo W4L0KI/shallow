@@ -25,7 +25,7 @@ class Library {
     this.dir = dir;
     this.file = path.join(dir, 'library.json');
     this.artDir = path.join(dir, 'art');
-    this.data = { settings: { ...DEFAULT_SETTINGS }, games: {}, sessions: [] };
+    this.data = { settings: { ...DEFAULT_SETTINGS }, games: {}, sessions: [], running: {} };
     this.restoredFrom = null;
     let raw = null;
     try {
@@ -44,6 +44,7 @@ class Library {
       this.data.settings = { ...DEFAULT_SETTINGS, ...raw.settings };
       this.data.games = raw.games || {};
       this.data.sessions = raw.sessions || [];
+      this.data.running = raw.running || {};
       this.data.savedAt = raw.savedAt;
       if (this.restoredFrom) this.saveNow();
       this._dailyBackup();
@@ -127,6 +128,16 @@ class Library {
     return s;
   }
 
+  // Sessions still in progress, saved regularly so a crash or a PC turned off doesn't lose them.
+  get running() {
+    return this.data.running || {};
+  }
+
+  setRunning(running) {
+    this.data.running = running;
+    this.save();
+  }
+
   updateSession(id, patch) {
     const s = this.data.sessions.find((x) => x.id === id);
     if (!s) return null;
@@ -205,7 +216,7 @@ class Library {
     const id = gameId(exePath);
     const name = path.basename(folder).replace(/[._]+/g, ' ').trim();
     this._merge(
-      { id, folder, folderName: path.basename(folder), name, exe: exePath, args: '', candidates: scanned.candidates || [exePath] },
+      { id, folder, folderName: path.basename(folder), name, exe: exePath, args: '', candidates: scanned.candidates || [exePath], images: scanned.images || [] },
       { manual: true, custom: { exe: true } }
     );
     this.save();
