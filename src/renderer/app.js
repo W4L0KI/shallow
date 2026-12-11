@@ -284,7 +284,7 @@ function renderHero() {
         <button class="btn-icon" data-act="more" title="Plus d’options">${icon('more')}</button>
       </div>
     </div>
-    ${g.hero && g.cover ? `<div class="hero-cover"><img src="${media(g.cover)}" alt=""></div>` : ''}`;
+    ${g.cover ? `<div class="hero-cover"><img src="${media(g.cover)}" alt=""></div>` : ''}`;
 
   const logo = hero.querySelector('.hero-logo');
   if (logo) logo.addEventListener('error', () => (logo.outerHTML = `<h1 class="hero-title">${esc(title(g))}</h1>`), { once: true });
