@@ -160,6 +160,7 @@ function needsArt(g, sourcesChanged) {
 async function rescan() {
   await refreshInstalledPrograms();
   library.rescan();
+  launcher.setGames(library.list());
   const sourcesChanged = library.settings.artVersion !== ART_VERSION;
   for (const g of library.list()) if (needsArt(g, sourcesChanged)) queueArt(g.id);
   if (sourcesChanged) library.updateSettings({ artVersion: ART_VERSION });
@@ -194,7 +195,11 @@ function registerIpc() {
   }));
   ipcMain.handle('session:update', (_e, id, patch) => library.updateSession(id, patch));
   ipcMain.handle('library:rescan', () => rescan());
-  ipcMain.handle('game:update', (_e, id, patch) => decorate(library.update(id, patch)));
+  ipcMain.handle('game:update', (_e, id, patch) => {
+    const g = decorate(library.update(id, patch));
+    if (patch && 'exe' in patch) launcher.setGames(library.list());
+    return g;
+  });
 
   ipcMain.handle('game:launch', (_e, id, opts = {}) => {
     const g = library.get(id);
@@ -255,6 +260,7 @@ function registerIpc() {
     });
     if (res.canceled || !res.filePaths[0]) return null;
     const g = library.addManual(res.filePaths[0]);
+    launcher.setGames(library.list());
     queueArt(g.id, {}, true);
     return decorate(g);
   });
@@ -277,22 +283,38 @@ function registerIpc() {
 }
 
 launcher.on('started', (id) => send('game:updated', decorate(library.get(id))));
-launcher.on('stopped', (id, seconds, start) => {
+// Adds a finished session to the game's play time and to the history.
+function recordSession(id, seconds, start) {
   const g = library.get(id);
-  if (!g) return;
-  const updated = library.update(id, { playtime: (g.playtime || 0) + seconds, lastPlayed: Date.now() });
+  if (!g) return null;
+  const updated = library.update(id, { playtime: (g.playtime || 0) + seconds, lastPlayed: start + seconds * 1000 });
   // Sessions under a minute are usually a crash or a launcher closing itself.
   const session = seconds >= 60 ? library.addSession(id, start, seconds) : null;
-  send('game:updated', decorate(updated));
-  send('session:ended', { id, seconds, session });
-  if (win && win.isMinimized() && !launcher.runningIds().length) win.restore();
-  else if (win && win.isFullScreen()) win.focus(); // back to mode manette after Alt+F4 / quitting the game
+  return { updated, session };
+}
+
+launcher.on('stopped', (id, seconds, start, { auto } = {}) => {
+  const rec = recordSession(id, seconds, start);
+  if (!rec) return;
+  send('game:updated', decorate(rec.updated));
+  send('session:ended', { id, seconds, session: rec.session });
+  if (!win || win.isDestroyed() || auto) return; // a game started outside Shallow: leave the window alone
+  if (win.isMinimized() && !launcher.runningIds().length) win.restore();
+  else if (win.isFullScreen()) win.focus(); // back to mode manette after Alt+F4 / quitting the game
 });
+launcher.on('persist', (running) => library.setRunning(running));
 launcher.on('error', (id, message) => send('toast', { type: 'error', text: `Impossible de lancer le jeu : ${message}` }));
 
 app.whenReady().then(() => {
   if (!primary) return;
   library = new Library(app.getPath('userData'));
+  // Sessions left open by a crash or a PC turned off while playing: keep the time until the last check.
+  for (const [id, s] of Object.entries(library.running)) {
+    const seconds = Math.round((s.lastSeen - s.start) / 1000);
+    if (seconds > 0) recordSession(id, seconds, s.start);
+  }
+  library.setRunning({});
+  launcher.setGames(library.list()); // watch right away, the scan refreshes it a few seconds later
 
   // media://local/<encoded absolute path> — only serves images referenced by the library.
   protocol.handle('media', async (req) => {
@@ -315,5 +337,9 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('before-quit', () => library && library.saveNow());
+app.on('before-quit', () => {
+  if (!library) return;
+  launcher.finishAll(); // a game still open is picked up again when Shallow restarts
+  library.saveNow();
+});
 app.on('window-all-closed', () => app.quit());

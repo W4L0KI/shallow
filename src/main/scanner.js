@@ -120,6 +120,8 @@ function scanFolder(folder) {
     exe: best.path,
     args: emulatorArgs(best.path),
     candidates: ranked.slice(0, 8).map((e) => e.path),
+    // Every plausible game exe of the folder: what to look for in the process list to know it's running.
+    images: [...new Set(ranked.map((e) => e.name))].slice(0, 40),
   };
 }
 

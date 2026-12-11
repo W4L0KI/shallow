@@ -82,6 +82,7 @@ function steamGames() {
           exe: scanned.exe || '',
           args: '',
           candidates: scanned.candidates || [],
+          images: scanned.images || [],
           launchUri: `steam://rungameid/${appid}`,
           steamAppId: appid,
         });
@@ -123,6 +124,7 @@ function epicGames() {
         exe: fs.existsSync(exe) ? exe : scanned.exe || '',
         args: '',
         candidates: scanned.candidates || [],
+        images: scanned.images || [],
         epicNamespace: j.CatalogNamespace,
         epicItemId: j.CatalogItemId,
         launchUri: `com.epicgames.launcher://apps/${j.CatalogNamespace}%3A${j.CatalogItemId}%3A${j.AppName}?action=launch&silent=true`,
@@ -204,6 +206,7 @@ function storeGame(source, id, name, folder, { exe, ...extra } = {}) {
     exe: known || scanned.exe || '',
     args: '',
     candidates: scanned.candidates || [],
+    images: scanned.images || [],
     ...extra,
   };
 }
