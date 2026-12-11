@@ -41,6 +41,20 @@ function similarity(a, b) {
   return inter / (A.size + B.size - inter);
 }
 
+// Episode number a title ends with ("Grand Theft Auto VI" -> "6", "Escape Simulator 2" -> "2"), or null.
+// A version like "Game 1.5" is not an episode.
+function episode(name) {
+  const t = normTokens(expandAliases(name));
+  const last = t[t.length - 1];
+  return t.length > 1 && /^\d{1,2}$/.test(last) && +last > 0 && !/^\d+$/.test(t[t.length - 2]) ? last : null;
+}
+
+// "GTA VI" is not "GTA V": a numbered title only matches a candidate that carries the same number.
+const sameEpisode = (name, candidate) => {
+  const n = episode(name);
+  return !n || normTokens(expandAliases(candidate)).includes(n);
+};
+
 function expandAliases(name) {
   let aliased = name;
   for (const [re, full] of ALIASES) aliased = aliased.replace(re, full);
@@ -93,6 +107,7 @@ async function rankSteam(name, terms, refs) {
       if (seen.has(r.appid)) continue;
       let score = Math.max(...refs.map((ref) => similarity(ref, r.name)));
       if (JUNK.test(r.name) && !JUNK.test(name)) score -= 0.5;
+      if (!sameEpisode(name, r.name)) score -= 0.5;
       seen.set(r.appid, { ...r, score });
     }
   }
@@ -120,6 +135,7 @@ async function findSteamApp(name, { strict = false } = {}) {
   // Last resort (e.g. a DLC-named folder): drop trailing words and look for the base game.
   const words = name.split(/\s+/);
   for (let n = words.length - 1; n >= 2; n--) {
+    if (episode(words.slice(0, n + 1).join(' '))) break; // dropping "VI" from "GTA VI" lands on another episode
     const short = words.slice(0, n).join(' ');
     const hit = await firstWithArt((await rankSteam(name, [short], [short])).filter((r) => r.score >= 0.5));
     if (hit) return { ...hit, partialMatch: true };
@@ -172,7 +188,7 @@ function epicInfo(name, { itemId, namespace } = {}) {
   let it = itemId && items.find((x) => x.id === itemId);
   if (!it) {
     const ranked = items
-      .filter((x) => !namespace || x.namespace === namespace)
+      .filter((x) => (namespace ? x.namespace === namespace : sameEpisode(name, x.title)))
       .map((x) => ({ x, score: similarity(name, x.title) }))
       .filter((r) => r.score >= (namespace ? 0.3 : 0.6))
       .sort((a, b) => b.score - a.score);
@@ -248,11 +264,28 @@ async function wikipediaCover(name) {
   const url =
     'https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=1' +
     `&gsrsearch=${encodeURIComponent(name + ' video game')}` +
-    '&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=2&piprop=original&pilicense=any';
+    '&prop=pageimages|extracts|langlinks&lllang=fr&exintro=1&explaintext=1&exsentences=2&piprop=original&pilicense=any';
   const data = await getJson(url);
   const page = data.query && Object.values(data.query.pages)[0];
-  if (!page || !page.original) return null;
-  return { description: page.extract || '', urls: { cover: [page.original.source], hero: [], logo: [] } };
+  if (!page || !page.original || !sameEpisode(name, page.title)) return null;
+  return { description: (await frenchExtract(page)) || page.extract || '', urls: { cover: [page.original.source], hero: [], logo: [] } };
+}
+
+// The same article on French Wikipedia, for a description in French (the cover stays the English one).
+async function frenchExtract(page) {
+  const fr = page.langlinks && page.langlinks[0] && page.langlinks[0]['*'];
+  if (!fr) return '';
+  try {
+    const data = await getJson(
+      'https://fr.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=extracts&exintro=1&explaintext=1&exsentences=2' +
+        `&titles=${encodeURIComponent(fr)}`,
+      1
+    );
+    const p = data.query && Object.values(data.query.pages)[0];
+    return (p && p.extract) || '';
+  } catch {
+    return '';
+  }
 }
 
 // "BOMBANANA! Demo" -> "BOMBANANA!": demos and playtests often have no store art of their own.
@@ -341,10 +374,11 @@ async function fetchArt(name, id, dir, { appid, steamName, epicNamespace, epicIt
   // Only now drop the previous auto-downloaded art, so a failed fetch never leaves the game without images.
   const keep = new Set([out.cover, out.hero, out.logo].filter(Boolean).map((p) => path.basename(p)));
   for (const f of fs.readdirSync(dir)) if (f.startsWith(`${id}-`) && !keep.has(f)) fs.rmSync(path.join(dir, f), { force: true });
+  // The whole set comes from this source: clear what it doesn't know (a previous wrong match's name, year…).
   for (const k of ['steamAppId', 'steamName', 'partialMatch', 'description', 'developer', 'publisher', 'year']) {
-    if (info[k] !== undefined) out[k] = info[k];
+    out[k] = info[k] !== undefined ? info[k] : null;
   }
   return out;
 }
 
-module.exports = { fetchArt, steamSearch, similarity, garbled, cleanDescription };
+module.exports = { fetchArt, steamSearch, similarity, sameEpisode, garbled, cleanDescription };
