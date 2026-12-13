@@ -55,7 +55,7 @@ function renderPalette() {
           const head = it.group !== group ? `<div class="palette-group">${(group = it.group)}</div>` : '';
           if (it.cmd) return `${head}<button class="palette-item ${i === palette.index ? 'on' : ''}" data-i="${i}"><span class="palette-ic">${icon(it.cmd.icon)}</span><b>${it.cmd.label}</b></button>`;
           const g = it.game;
-          const sub = g.running ? 'En cours' : fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} · ${fmtLastPlayed(g.lastPlayed)}` : 'Jamais joué';
+          const sub = g.running ? 'En cours' : g.launching ? 'Lancement…' : fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} · ${fmtLastPlayed(g.lastPlayed)}` : 'Jamais joué';
           return `${head}<button class="palette-item ${i === palette.index ? 'on' : ''}" data-i="${i}">${gameThumb(g)}
             <span class="palette-text"><b>${esc(title(g))}</b><small>${sub}</small></span>
             <span class="palette-play" data-play="${i}" title="Jouer">${icon('play')}</span></button>`;

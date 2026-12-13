@@ -135,7 +135,7 @@ function pumpArt() {
 }
 
 function decorate(g) {
-  return g && { ...g, running: launcher.isRunning(g.id) };
+  return g && { ...g, running: launcher.isRunning(g.id), launching: launcher.isLaunching(g.id) };
 }
 
 function allGames() {
@@ -285,6 +285,7 @@ function registerIpc() {
 }
 
 launcher.on('started', (id) => send('game:updated', decorate(library.get(id))));
+launcher.on('seen', (id) => send('game:updated', decorate(library.get(id))));
 // Adds a finished session to the game's play time and to the history.
 function recordSession(id, seconds, start) {
   const g = library.get(id);
@@ -295,7 +296,17 @@ function recordSession(id, seconds, start) {
   return { updated, session };
 }
 
-launcher.on('stopped', (id, seconds, start, { auto } = {}) => {
+launcher.on('stopped', (id, seconds, start, { auto, seen, cancelled } = {}) => {
+  if (!seen) {
+    // The game never showed up (failed to start, launch cancelled): no session, just clear "Lancement…".
+    const g = library.get(id);
+    if (!g) return;
+    send('game:updated', decorate(g));
+    if (cancelled) return;
+    send('toast', { type: 'error', title: 'Le jeu ne s’est pas lancé', text: `${(g.custom && g.custom.name) || !g.steamName || g.partialMatch ? g.name : g.steamName} n’a pas été détecté. Tu peux le relancer.` });
+    if (win && !win.isDestroyed() && win.isMinimized() && !launcher.runningIds().length) win.restore();
+    return;
+  }
   const rec = recordSession(id, seconds, start);
   if (!rec) return;
   send('game:updated', decorate(rec.updated));

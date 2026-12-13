@@ -148,7 +148,7 @@ function bpFocus(smooth = true) {
     }
   }
   const meta = [
-    g.running ? '<span class="live">En cours</span>' : esc(fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} de jeu` : 'Jamais joué'),
+    g.running ? '<span class="live">En cours</span>' : g.launching ? 'Lancement…' : esc(fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} de jeu` : 'Jamais joué'),
     g.lastPlayed && esc(fmtLastPlayed(g.lastPlayed)),
     g.status && esc(statusLabel(g.status)),
   ].filter(Boolean);

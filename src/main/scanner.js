@@ -144,4 +144,4 @@ function scanRoots(roots, excluded = []) {
   return games;
 }
 
-module.exports = { scanRoots, scanFolder, listExes, gameId, tokens };
+module.exports = { scanRoots, scanFolder, listExes, gameId, tokens, SKIP_EXES };
