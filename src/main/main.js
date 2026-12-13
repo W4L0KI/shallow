@@ -6,6 +6,7 @@ const { Library, importKey } = require('./library');
 const { STORES, refreshInstalledPrograms } = require('./stores');
 const { Launcher } = require('./launcher');
 const { fetchArt, steamSearch, sameEpisode, garbled, cleanDescription } = require('./metadata');
+const { buildExport, parseExport } = require('./transfer');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'media', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -165,9 +166,19 @@ async function rescan() {
   launcher.setGames(library.list());
   const sourcesChanged = library.settings.artVersion !== ART_VERSION;
   for (const g of library.list()) if (needsArt(g, sourcesChanged)) queueArt(g.id);
+  queueImportedArt();
   if (sourcesChanged) library.updateSettings({ artVersion: ART_VERSION });
   repairDescriptions();
   return allGames();
+}
+
+// Imported games whose Steam match was picked by hand on the other PC: fetch the art of that match.
+function queueImportedArt() {
+  for (const a of library.takePendingArt()) {
+    const i = artQueue.findIndex((j) => j.id === a.id);
+    if (i >= 0) artQueue.splice(i, 1);
+    queueArt(a.id, { appid: a.appid, steamName: a.steamName }, true);
+  }
 }
 
 // Descriptions saved with "?" instead of accents (Epic cache): replace them, one game at a time.
@@ -273,6 +284,40 @@ function registerIpc() {
   ipcMain.handle('settings:pickRoot', async () => {
     const res = await dialog.showOpenDialog(win, { title: 'Ajouter un dossier de jeux', properties: ['openDirectory'] });
     return res.canceled ? null : res.filePaths[0];
+  });
+  ipcMain.handle('data:export', async () => {
+    const day = new Date().toLocaleDateString('sv-SE'); // 2026-12-13
+    const res = await dialog.showSaveDialog(win, {
+      title: 'Exporter les données de Shallow',
+      defaultPath: path.join(app.getPath('documents'), `Shallow-sauvegarde-${day}.shallow`),
+      filters: [{ name: 'Sauvegarde Shallow', extensions: ['shallow'] }],
+    });
+    if (res.canceled || !res.filePath) return null;
+    library.saveNow();
+    const data = buildExport(library, app.getVersion());
+    fs.writeFileSync(res.filePath, JSON.stringify(data));
+    return { file: res.filePath, games: data.games.length, sessions: data.sessions.length };
+  });
+  ipcMain.handle('data:import', async () => {
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Importer une sauvegarde Shallow',
+      defaultPath: app.getPath('documents'),
+      filters: [{ name: 'Sauvegarde Shallow', extensions: ['shallow', 'json'] }],
+      properties: ['openFile'],
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    let data;
+    try {
+      data = parseExport(fs.readFileSync(res.filePaths[0], 'utf8'));
+    } catch (err) {
+      return { error: err.message };
+    }
+    const { matched, waiting } = library.importData(data);
+    // The imported settings may add game folders and launchers: scan with them.
+    const games = await rescan();
+    const still = new Set(library.pending.map((p) => p.id));
+    const pending = waiting.filter((id) => still.has(id)).length;
+    return { found: matched + waiting.length - pending, pending, games, settings: library.settings, sessions: library.sessions };
   });
   ipcMain.handle('settings:refetchAll', () => {
     for (const g of library.list()) queueArt(g.id, { force: true });
