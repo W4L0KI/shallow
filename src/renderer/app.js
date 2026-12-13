@@ -785,6 +785,10 @@ function openSettings() {
         <button class="btn small" id="sRefetch">${icon('steam')}Re-télécharger toutes les covers</button>
         <div class="hint">Les covers, fonds et logos viennent de Steam et du launcher Epic (Wikipédia en secours). Tes images personnalisées sont remplacées.</div>
       </div>
+      <div class="field"><label>Sauvegarde et transfert</label>
+        <div class="row"><button class="btn small" id="sExport">${icon('upload')}Exporter mes données</button><button class="btn small" id="sImport">${icon('download')}Importer une sauvegarde</button></div>
+        <div class="hint">Un seul fichier .shallow avec tes paramètres, favoris, statuts, notes, collections, objectifs, temps de jeu, historique et images perso. Pour changer de PC : exporte ici, puis importe sur l’autre. Les jeux pas encore installés récupèrent leurs données dès qu’ils apparaissent.</div>
+      </div>
     </div>
     <div class="modal-foot"><span class="app-version">Shallow ${esc(state.version || '')}</span><button class="btn primary" data-close>Terminé</button></div>`,
     (root) => {
@@ -824,6 +828,27 @@ function openSettings() {
           root.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === b));
         })
       );
+      root.querySelector('#sExport').onclick = async () => {
+        const res = await api.exportData();
+        if (res) toast({ title: 'Données exportées', text: `${res.games} jeux et ${res.sessions} sessions dans ${res.file.split(/[\\/]/).pop()}` });
+      };
+      root.querySelector('#sImport').onclick = async () => {
+        const res = await api.importData();
+        if (!res) return;
+        if (res.error) return toast({ type: 'error', title: 'Import impossible', text: res.error });
+        state.settings = res.settings;
+        state.sessions = res.sessions || [];
+        applyAccent(state.settings.accent);
+        $('#cardSize').value = state.settings.cardSize;
+        document.documentElement.style.setProperty('--card', state.settings.cardSize + 'px');
+        closeModal();
+        setGames(res.games);
+        toast({
+          title: 'Sauvegarde importée',
+          text: `${res.found} jeu${res.found > 1 ? 'x' : ''} retrouvé${res.found > 1 ? 's' : ''}` +
+            (res.pending ? `, ${res.pending} en attente d’installation` : ''),
+        });
+      };
       root.querySelector('#sRefetch').onclick = () => {
         api.refetchAll();
         toast({ text: 'Téléchargement des images en cours…' });

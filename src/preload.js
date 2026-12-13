@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('api', {
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   pickRoot: () => ipcRenderer.invoke('settings:pickRoot'),
   refetchAll: () => ipcRenderer.invoke('settings:refetchAll'),
+  exportData: () => ipcRenderer.invoke('data:export'),
+  importData: () => ipcRenderer.invoke('data:import'),
   win: {
     minimize: () => ipcRenderer.send('window:minimize'),
     maximize: () => ipcRenderer.send('window:maximize'),
