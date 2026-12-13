@@ -1,6 +1,7 @@
 node_modules/
 dist/
 *.log
+_release/
 
 # Secrets: never commit API keys or tokens
 .env
