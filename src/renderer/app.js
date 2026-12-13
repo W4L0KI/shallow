@@ -261,7 +261,9 @@ function renderHero() {
   ].filter(Boolean);
 
   const eyebrow =
-    (g.running ? '<span class="pill live">En cours</span>' : `<span class="pill">${g.lastPlayed ? 'Continuer' : 'À découvrir'}</span>`) +
+    (g.running
+      ? '<span class="pill live">En cours</span>'
+      : `<span class="pill">${g.launching ? 'Lancement…' : g.lastPlayed ? 'Continuer' : 'À découvrir'}</span>`) +
     (g.status ? `<span class="pill status-${g.status}">${statusLabel(g.status)}</span>` : '');
 
   hero.innerHTML = `
@@ -277,7 +279,7 @@ function renderHero() {
       ${goalHtml(g)}
       ${g.description && norm(g.description).replace(/\W/g, '') !== norm(title(g)).replace(/\W/g, '') ? `<p class="hero-desc">${esc(g.description)}</p>` : ''}
       <div class="hero-actions">
-        <button class="btn-play ${g.running ? 'running' : ''}" data-act="play">${icon(g.running ? 'gamepad' : 'play')}${g.running ? 'En cours…' : 'Jouer'}</button>
+        <button class="btn-play ${g.running ? 'running' : ''}" data-act="play">${icon(g.running ? 'gamepad' : 'play')}${g.running ? 'En cours…' : g.launching ? 'Lancement…' : 'Jouer'}</button>
         <button class="btn-icon ${g.favorite ? 'fav-on' : ''}" data-act="fav" title="${g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${icon(g.favorite ? 'heartFill' : 'heart')}</button>
         <button class="btn-icon ${g.notes || g.goal || g.goalHours ? 'has-notes' : ''}" data-act="notes" title="Notes et objectif">${icon('note')}</button>
         <button class="btn-icon" data-act="folder" title="Ouvrir le dossier">${icon('folder')}</button>
@@ -349,7 +351,9 @@ function cardHtml(g, i) {
   const t = title(g);
   const sub = g.running
     ? '<span style="color:var(--success)">En cours</span>'
-    : fmtPlaytime(g.playtime)
+    : g.launching
+      ? 'Lancement…'
+      : fmtPlaytime(g.playtime)
       ? `${fmtPlaytime(g.playtime)}${g.lastPlayed ? ' · ' + fmtLastPlayed(g.lastPlayed) : ''}`
       : 'Jamais joué';
   const art = g.cover
@@ -460,6 +464,7 @@ async function launch(id) {
   if (g.running) return toast({ text: `${title(g)} est déjà lancé`, game: g });
   const res = await api.launch(id);
   if (!res.ok) return toast({ type: 'error', title: 'Lancement impossible', text: res.error });
+  if (res.already) return toast({ text: res.launching ? `${title(g)} est en train de se lancer…` : `${title(g)} est déjà lancé`, game: g });
   toast({ title: 'Lancement…', text: title(g), game: g });
 }
 
@@ -513,6 +518,7 @@ function openMenu(id, x, y) {
     <div class="menu-head">${esc(title(g))}</div>
     <button data-m="play">${icon('play')}Jouer</button>
     ${g.running ? `<button data-m="stop" class="danger">${icon('stop')}Forcer l’arrêt</button>` : ''}
+    ${g.launching ? `<button data-m="stop">${icon('x')}Annuler le lancement</button>` : ''}
     <button data-m="fav">${icon(g.favorite ? 'heartFill' : 'heart')}${g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>
     <hr>
     <div class="menu-label">Statut</div>

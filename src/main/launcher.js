@@ -4,7 +4,7 @@
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { listExes } = require('./scanner');
+const { listExes, SKIP_EXES } = require('./scanner');
 
 const POLL_MS = 5000; // while a game is running
 const IDLE_POLL_MS = 10000; // nothing running: watch for games started outside Shallow
@@ -13,11 +13,18 @@ const SLEEP_GAP_MS = 120000; // no poll for that long: the PC was asleep, don't 
 const PERSIST_MS = 60000; // running sessions are written to disk this often (crash, PC turned off)
 const GRACE_MS = 60000; // launchers/UAC prompts can take a while before the game shows up
 const STORE_GRACE_MS = 180000; // launchers may log in, update or sync saves before starting the game
+const RELAUNCH_MS = 15000; // a game still not seen after that can be launched again (it may have failed to start)
 // Helpers that keep running outside the game itself: they must not count as "playing".
 const GENERIC = /^(launcher|unins\d*|unitycrashhandler(32|64)?|crashhandler|crs-.*|qtwebengineprocess|steam|cefprocess|.*setup|.*redist.*|riotclient\w*|upc|ubisoftconnect|eadesktop|ealauncher|battle\.net|easyanticheat\w*|eaanticheat\w*|vgc)\.exe$/i;
 
 // Common programs some games ship in their folder: seeing them running doesn't mean the game is.
 const SHARED = /^(python\w*|java|javaw|node|electron|ffmpeg|ffprobe|msedgewebview2|7za?|curl|wget|git|adb|cmd|powershell|conhost|explorer|rundll32|chrome|firefox|discord\w*|obs\d*|crashpad_handler)\.exe$/i;
+
+// Not the game itself: helpers, crash reporters, shared runtimes. Hades II ships crashpad_handler.exe,
+// which Discord, Electron apps… keep running all the time: counting it kept the game "running" forever.
+function isHelper(name) {
+  return GENERIC.test(name) || SHARED.test(name) || SKIP_EXES.test(name.replace(/\.exe$/i, ''));
+}
 
 function parseArgs(str) {
   const out = [];
@@ -31,6 +38,14 @@ function parseArgs(str) {
 // (a launcher stub often starts the real game, e.g. Game.exe -> Game-Win64-Shipping.exe).
 function imagesOf(game) {
   const set = new Set((game.images || []).map((n) => n.toLowerCase()));
+  if (game.exe) set.add(path.win32.basename(game.exe).toLowerCase());
+  return set;
+}
+
+// What to look for to know this game is running: its own exes without the helpers, plus its main exe
+// whatever its name (the exe the user picked is the game, even if it is called java.exe).
+function ownImages(game, extra = []) {
+  const set = new Set([...imagesOf(game), ...extra].filter((n) => !isHelper(n)));
   if (game.exe) set.add(path.win32.basename(game.exe).toLowerCase());
   return set;
 }
@@ -65,13 +80,13 @@ class Launcher extends EventEmitter {
     const owners = new Map();
     for (const g of games)
       for (const img of imagesOf(g)) {
-        if (GENERIC.test(img) || SHARED.test(img)) continue;
+        if (isHelper(img)) continue;
         if (!owners.has(img)) owners.set(img, new Set());
         owners.get(img).add(g.id);
       }
     // A name shared by two games (game.exe, an emulator copied in several folders…) can't tell them apart.
     this.index = new Map([...owners].filter(([, ids]) => ids.size === 1).map(([img, ids]) => [img, [...ids][0]]));
-    this.gameImages = new Map(games.map((g) => [g.id, imagesOf(g)]));
+    this.gameImages = new Map(games.map((g) => [g.id, ownImages(g)]));
     for (const [id, s] of this.sessions) if (this.gameImages.has(id)) for (const img of this.gameImages.get(id)) s.images.add(img);
     if (!this.timer && !this.polling && !this.closed) this._schedule(1000);
   }
@@ -82,8 +97,16 @@ class Launcher extends EventEmitter {
     this.timer = setTimeout(() => this._poll(), ms);
   }
 
+  // "En cours" only once the game's process has been seen, not as soon as it was asked to start.
   isRunning(id) {
-    return this.sessions.has(id);
+    const s = this.sessions.get(id);
+    return !!(s && s.seen);
+  }
+
+  // Asked to start, the game hasn't shown up yet.
+  isLaunching(id) {
+    const s = this.sessions.get(id);
+    return !!(s && !s.seen);
   }
 
   runningIds() {
@@ -91,7 +114,10 @@ class Launcher extends EventEmitter {
   }
 
   launch(game) {
-    if (this.sessions.has(game.id)) return { ok: true, already: true };
+    const s = this.sessions.get(game.id);
+    // Still waiting for a launch that may have failed: a new click starts it again (not on a double click).
+    if (s && (s.seen || Date.now() - s.start < RELAUNCH_MS)) return { ok: true, already: true, launching: !s.seen };
+    if (s) this.sessions.delete(game.id);
     // Store games go through their launcher (it handles login, updates, DRM and overlays),
     // unless the user picked an exe by hand.
     const viaLauncher = !(game.custom && game.custom.exe);
@@ -121,8 +147,7 @@ class Launcher extends EventEmitter {
   }
 
   _track(game, res, grace) {
-    const images = imagesOf(game);
-    for (const e of listExes(game.folder)) if (!GENERIC.test(e.name)) images.add(e.name.toLowerCase());
+    const images = ownImages(game, listExes(game.folder).map((e) => e.name.toLowerCase()));
     this._begin(game.id, images, grace, Date.now(), false);
     this._schedule(POLL_MS);
     return res;
@@ -133,10 +158,10 @@ class Launcher extends EventEmitter {
     this.emit('started', id, { auto });
   }
 
-  _end(id, s) {
+  _end(id, s, cancelled = false) {
     this.sessions.delete(id);
     const seconds = Math.max(0, Math.round((s.lastSeen - s.start) / 1000));
-    this.emit('stopped', id, seconds, s.start, { auto: s.auto });
+    this.emit('stopped', id, seconds, s.start, { auto: s.auto, seen: s.seen, cancelled });
   }
 
   // Sessions in progress, as saved on disk: { id: { start, lastSeen } }.
@@ -202,8 +227,11 @@ class Launcher extends EventEmitter {
         } else if (alive) {
           s.lastSeen = now;
           s.misses = 0;
-          if (!s.seen) changed = true;
-          s.seen = true;
+          if (!s.seen) {
+            s.seen = true;
+            changed = true;
+            this.emit('seen', id);
+          }
         } else if (s.seen ? ++s.misses >= MISSES_TO_END : now - s.start > s.grace) {
           // The grace period only covers the game not having started yet: once we've seen it
           // running, it disappearing (for two polls in a row) means it was closed.
@@ -231,8 +259,9 @@ class Launcher extends EventEmitter {
   stop(id) {
     const s = this.sessions.get(id);
     if (!s) return;
+    if (!s.seen) return this._end(id, s, true); // nothing to kill yet: just stop waiting for it
     for (const img of s.images) execFile('taskkill', ['/IM', img, '/T', '/F'], { windowsHide: true }, () => {});
   }
 }
 
-module.exports = { Launcher, parseArgs, imagesOf };
+module.exports = { Launcher, parseArgs, imagesOf, isHelper };
