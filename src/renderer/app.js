@@ -419,6 +419,18 @@ function renderSort() {
     .join('');
 }
 
+// Scroll position from which the source buttons stick under the top bar.
+function sourcesTop() {
+  const scroll = $('#scroll');
+  return $('.lib-head').getBoundingClientRect().bottom - scroll.getBoundingClientRect().top + scroll.scrollTop - $('.topbar').offsetHeight;
+}
+
+function onScroll() {
+  const top = $('#scroll').scrollTop;
+  $('.topbar').classList.toggle('solid', top > 40);
+  $('.lib-sources').classList.toggle('stuck', top > sourcesTop() + 1);
+}
+
 function renderAll(opts) {
   renderNav();
   renderHero();
@@ -902,6 +914,8 @@ function bindEvents() {
     state.source = b.dataset.source;
     renderSort();
     renderGrid();
+    // Changed from further down the list: show the new one from its first game.
+    if ($('#scroll').scrollTop > sourcesTop()) $('#scroll').scrollTo({ top: sourcesTop() + 2, behavior: 'instant' });
   };
   document.querySelector('.sidebar').addEventListener('click', (e) => {
     const b = e.target.closest('[data-page]');
@@ -990,7 +1004,7 @@ function bindEvents() {
     true
   );
 
-  $('#scroll').addEventListener('scroll', () => $('.topbar').classList.toggle('solid', $('#scroll').scrollTop > 40), { passive: true });
+  $('#scroll').addEventListener('scroll', onScroll, { passive: true });
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#menu') && !e.target.closest('[data-act="more"]')) closeMenu();
