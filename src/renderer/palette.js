@@ -32,17 +32,17 @@ function paletteResults(query) {
     const recent = games.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 5);
     const favs = games.filter((g) => g.favorite && !recent.includes(g)).slice(0, Math.max(2, 6 - recent.length));
     return [
-      ...[...recent, ...favs].map((g) => ({ game: g, group: recent.includes(g) ? 'Récemment joués' : 'Favoris' })),
-      ...COMMANDS.map((c) => ({ cmd: c, group: 'Aller à' })),
+      ...[...recent, ...favs].map((g) => ({ game: g, group: tr(recent.includes(g) ? 'Récemment joués' : 'Favoris') })),
+      ...COMMANDS.map((c) => ({ cmd: c, group: tr('Aller à') })),
     ];
   }
   const found = games
     .map((g) => ({ g, s: Math.max(fuzzyScore(title(g), q), fuzzyScore(g.name, q)) }))
     .filter((x) => x.s)
-    .sort((a, b) => b.s - a.s || (b.g.lastPlayed || 0) - (a.g.lastPlayed || 0) || title(a.g).localeCompare(title(b.g), 'fr'))
+    .sort((a, b) => b.s - a.s || (b.g.lastPlayed || 0) - (a.g.lastPlayed || 0) || title(a.g).localeCompare(title(b.g), locale()))
     .slice(0, 8)
-    .map(({ g }) => ({ game: g, group: 'Jeux' }));
-  const cmds = COMMANDS.filter((c) => fuzzyScore(c.label, q)).map((c) => ({ cmd: c, group: 'Aller à' }));
+    .map(({ g }) => ({ game: g, group: tr('Jeux') }));
+  const cmds = COMMANDS.filter((c) => fuzzyScore(tr(c.label), q)).map((c) => ({ cmd: c, group: tr('Aller à') }));
   return [...found, ...cmds];
 }
 
@@ -53,15 +53,15 @@ function renderPalette() {
     ? palette.items
         .map((it, i) => {
           const head = it.group !== group ? `<div class="palette-group">${(group = it.group)}</div>` : '';
-          if (it.cmd) return `${head}<button class="palette-item ${i === palette.index ? 'on' : ''}" data-i="${i}"><span class="palette-ic">${icon(it.cmd.icon)}</span><b>${it.cmd.label}</b></button>`;
+          if (it.cmd) return `${head}<button class="palette-item ${i === palette.index ? 'on' : ''}" data-i="${i}"><span class="palette-ic">${icon(it.cmd.icon)}</span><b>${tr(it.cmd.label)}</b></button>`;
           const g = it.game;
-          const sub = g.running ? 'En cours' : g.launching ? 'Lancement…' : fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} · ${fmtLastPlayed(g.lastPlayed)}` : 'Jamais joué';
+          const sub = g.running ? tr('En cours') : g.launching ? tr('Lancement…') : fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} · ${fmtLastPlayed(g.lastPlayed)}` : tr('Jamais joué');
           return `${head}<button class="palette-item ${i === palette.index ? 'on' : ''}" data-i="${i}">${gameThumb(g)}
             <span class="palette-text"><b>${esc(title(g))}</b><small>${sub}</small></span>
-            <span class="palette-play" data-play="${i}" title="Jouer">${icon('play')}</span></button>`;
+            <span class="palette-play" data-play="${i}" title="${tr('Jouer')}">${icon('play')}</span></button>`;
         })
         .join('')
-    : `<div class="palette-empty">Aucun résultat pour « ${esc($('#paletteInput').value)} »</div>`;
+    : `<div class="palette-empty">${tr('Aucun résultat pour « {q} »', { q: esc($('#paletteInput').value) })}</div>`;
   list.querySelector('.palette-item.on')?.scrollIntoView({ block: 'nearest' });
 }
 

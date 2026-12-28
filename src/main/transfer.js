@@ -3,6 +3,7 @@
 // and the pictures picked by hand. Downloaded covers aren't included: they are fetched again on the other PC.
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('../renderer/i18n');
 
 const FORMAT = 'shallow-export';
 const VERSION = 1;
@@ -79,10 +80,10 @@ function parseExport(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Ce fichier n’est pas une sauvegarde Shallow.');
+    throw new Error(tr('Ce fichier n’est pas une sauvegarde Shallow.'));
   }
-  if (!data || data.format !== FORMAT || !Array.isArray(data.games)) throw new Error('Ce fichier n’est pas une sauvegarde Shallow.');
-  if (data.version > VERSION) throw new Error('Cette sauvegarde vient d’une version plus récente de Shallow : mets-le à jour d’abord.');
+  if (!data || data.format !== FORMAT || !Array.isArray(data.games)) throw new Error(tr('Ce fichier n’est pas une sauvegarde Shallow.'));
+  if (data.version > VERSION) throw new Error(tr('Cette sauvegarde vient d’une version plus récente de Shallow : mets-le à jour d’abord.'));
   return data;
 }
 

@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { tokens } = require('./scanner');
+const { lang } = require('../renderer/i18n');
 
 const UA = 'ShallowLauncher/1.0 (local game launcher)';
 const STEAM_ASSETS = 'https://shared.cloudflare.steamstatic.com/store_item_assets/';
@@ -79,10 +80,10 @@ async function steamSearch(term) {
   return (data.items || []).map((i) => ({ appid: i.id, name: i.name, image: i.tiny_image }));
 }
 
-async function steamItems(appids) {
+async function steamItems(appids, l = lang()) {
   const q = {
     ids: appids.map((appid) => ({ appid })),
-    context: { language: 'french', country_code: 'FR' },
+    context: { language: l === 'fr' ? 'french' : 'english', country_code: 'FR' },
     data_request: { include_assets: true, include_basic_info: true, include_release: true, include_screenshots: true },
   };
   const url = `https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json=${encodeURIComponent(JSON.stringify(q))}`;
@@ -114,10 +115,10 @@ async function rankSteam(name, terms, refs) {
   return [...seen.values()].filter((r) => r.score >= 0.34).sort((a, b) => b.score - a.score);
 }
 
-async function firstWithArt(ranked) {
+async function firstWithArt(ranked, l) {
   if (!ranked.length) return null;
   const top = ranked.slice(0, 5);
-  const items = await steamItems(top.map((r) => r.appid));
+  const items = await steamItems(top.map((r) => r.appid), l);
   for (const r of top) {
     const it = items.find((i) => i.appid === r.appid);
     if (it && it.assets && it.assets.library_capsule) return { ...it, name: r.name };
@@ -127,17 +128,17 @@ async function firstWithArt(ranked) {
 
 // Best Steam match for a local game name, or null. `strict` (games from other launchers, whose
 // exact name we know) refuses loose matches like "League of Legends" -> "…: A League of Legends Story".
-async function findSteamApp(name, { strict = false } = {}) {
+async function findSteamApp(name, { strict = false, l = lang() } = {}) {
   const refs = [name, expandAliases(name)];
   const ranked = await rankSteam(name, searchTerms(name), refs);
-  const found = await firstWithArt(strict ? ranked.filter((r) => r.score >= 0.75) : ranked);
+  const found = await firstWithArt(strict ? ranked.filter((r) => r.score >= 0.75) : ranked, l);
   if (found || strict) return found;
   // Last resort (e.g. a DLC-named folder): drop trailing words and look for the base game.
   const words = name.split(/\s+/);
   for (let n = words.length - 1; n >= 2; n--) {
     if (episode(words.slice(0, n + 1).join(' '))) break; // dropping "VI" from "GTA VI" lands on another episode
     const short = words.slice(0, n).join(' ');
-    const hit = await firstWithArt((await rankSteam(name, [short], [short])).filter((r) => r.score >= 0.5));
+    const hit = await firstWithArt((await rankSteam(name, [short], [short])).filter((r) => r.score >= 0.5), l);
     if (hit) return { ...hit, partialMatch: true };
   }
   return null;
@@ -212,18 +213,19 @@ function epicInfo(name, { itemId, namespace } = {}) {
 const garbled = (s) => /\p{L}\?\p{L}/u.test(s || '');
 
 // Clean description for a game whose catalog text is garbled: Epic's public store page (older games),
-// then its French Steam page when it is clearly the same game, else nothing (better than broken text).
-async function cleanDescription(title) {
+// then its Steam page when it is clearly the same game, else nothing (better than broken text).
+async function cleanDescription(name, l = lang()) {
+  const title = baseGameName(name) || name; // a demo has no text of its own: use the full game's
   const ok = (s) => s && s.length > 20 && !garbled(s);
   const slug = title.toLowerCase().replace(/[™®©?]/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   try {
-    const r = await getJson(`https://store-content.ak.epicgames.com/api/fr/content/products/${slug}`, 1);
+    const r = await getJson(`https://store-content.ak.epicgames.com/api/${l === 'fr' ? 'fr' : 'en-US'}/content/products/${slug}`, 1);
     const home = (r.pages || []).find((p) => p._slug === 'home') || (r.pages || [])[0];
     const about = (home && home.data && home.data.about) || {};
     if (ok(about.shortDescription)) return about.shortDescription.trim();
   } catch {}
   try {
-    const item = await findSteamApp(title, { strict: true });
+    const item = await findSteamApp(title, { strict: true, l });
     const desc = item && similarity(title, item.name) >= 0.8 && (item.basic_info || {}).short_description;
     if (ok(desc)) return desc.trim();
   } catch {}
@@ -260,16 +262,43 @@ function cropPortrait(file) {
   } catch {}
 }
 
-async function wikipediaCover(name) {
+async function wikipediaPage(name) {
   const url =
     'https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=1' +
     `&gsrsearch=${encodeURIComponent(name + ' video game')}` +
     '&prop=pageimages|extracts|langlinks|pageprops&lllang=fr&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=2&piprop=original&pilicense=any';
   const data = await getJson(url);
   const page = data.query && Object.values(data.query.pages)[0];
-  if (!page || !page.original || !sameEpisode(name, page.title)) return null;
+  return page && page.original && sameEpisode(name, page.title) ? page : null;
+}
+
+const wikipediaText = async (page, l) => (l === 'fr' && (await frenchExtract(page))) || page.extract || '';
+
+async function wikipediaDescription(name, l) {
+  try {
+    const page = await wikipediaPage(name);
+    return page ? await wikipediaText(page, l) : '';
+  } catch {
+    return '';
+  }
+}
+
+// Store descriptions of several Steam games in one language: Map appid -> text.
+async function steamDescriptions(appids, l) {
+  const out = new Map();
+  for (let i = 0; i < appids.length; i += 40) {
+    try {
+      for (const it of await steamItems(appids.slice(i, i + 40), l)) out.set(it.appid, (it.basic_info || {}).short_description || '');
+    } catch {}
+  }
+  return out;
+}
+
+async function wikipediaCover(name) {
+  const page = await wikipediaPage(name);
+  if (!page) return null;
   return {
-    description: (await frenchExtract(page)) || page.extract || '',
+    description: await wikipediaText(page, lang()),
     urls: { cover: [page.original.source], hero: await officialSiteArt(page.pageprops && page.pageprops.wikibase_item), logo: [] },
   };
 }
@@ -332,6 +361,7 @@ async function download(url, dest) {
 
 // Downloads art for a game into dir; returns the fields to merge into the game record.
 async function fetchArt(name, id, dir, { appid, steamName, epicNamespace, epicItemId, riotProduct, strict = false, skipSteam = false } = {}) {
+  const l = lang(); // the user may switch while this downloads
   let info = null;
   let source = 'epic';
   // Installed Epic games: the launcher's catalog has their exact art.
@@ -374,7 +404,9 @@ async function fetchArt(name, id, dir, { appid, steamName, epicNamespace, epicIt
     } catch {}
   }
   if (!info) return null;
-  if (garbled(info.description)) info.description = await cleanDescription(info.steamName || name);
+  // The Epic catalog is in the language of the Epic launcher: in English, prefer a text known to be English.
+  if (garbled(info.description)) info.description = await cleanDescription(info.steamName || name, l);
+  else if (l !== 'fr' && source === 'epic' && info.description) info.description = (await cleanDescription(info.steamName || name, l)) || info.description;
 
   fs.mkdirSync(dir, { recursive: true });
   const stamp = Date.now();
@@ -402,7 +434,8 @@ async function fetchArt(name, id, dir, { appid, steamName, epicNamespace, epicIt
   for (const k of ['steamAppId', 'steamName', 'partialMatch', 'description', 'developer', 'publisher', 'year']) {
     out[k] = info[k] !== undefined ? info[k] : null;
   }
+  out.descLang = l;
   return out;
 }
 
-module.exports = { fetchArt, steamSearch, similarity, sameEpisode, garbled, cleanDescription };
+module.exports = { fetchArt, steamSearch, similarity, sameEpisode, garbled, cleanDescription, steamDescriptions, wikipediaDescription };

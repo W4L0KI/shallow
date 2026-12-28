@@ -12,10 +12,7 @@
   <a href="https://github.com/W4L0KI/shallow/releases/latest"><b>Download the latest version</b></a>
 </p>
 
-![The Shallow library](docs/screenshots/bibliotheque.jpg)
-
-> [!NOTE]
-> The app's interface is currently in French only. The French names of the menus are given below where you need them.
+![The Shallow library](docs/screenshots/library.jpg)
 
 ## Installation
 
@@ -40,17 +37,18 @@ To update, download the latest version and install it over the old one: your lib
 - **Quick search** with `Ctrl+K` to start a game from the keyboard
 - **Controller mode** (`F11` or the Start/Options button): full-screen interface, Xbox and PlayStation controllers, one row per launcher
 - **Backup and transfer**: export all your data to a `.shallow` file and import it on another PC
+- **English and French**: follows your Windows language, or pick one in the settings
 - Favorites, hidden games, manual adding, filters by status and one-click filters by source
 
 ## Screenshots
 
 | Monthly recap | History |
 | --- | --- |
-| ![Recap: game of the month, ranking and playing habits](docs/screenshots/recap.jpg) | ![History: playtime over 30 days and recent sessions](docs/screenshots/historique.jpg) |
+| ![Recap: game of the month, ranking and playing habits](docs/screenshots/recap.jpg) | ![History: playtime over 30 days and recent sessions](docs/screenshots/history.jpg) |
 
 **Controller mode**, full screen, for playing from the couch:
 
-![Full-screen controller mode](docs/screenshots/mode-manette.jpg)
+![Full-screen controller mode](docs/screenshots/controller-mode.jpg)
 
 ## Shortcuts
 
@@ -69,9 +67,9 @@ A backup is made every day in `%APPDATA%\Shallow\backups` (last 7 days). If your
 
 ## Moving to another PC
 
-1. On the old PC: **Settings → Backup and transfer → Export my data** (*Paramètres → Sauvegarde et transfert → Exporter mes données*). You get a file named `Shallow-sauvegarde-YYYY-MM-DD.shallow`.
+1. On the old PC: **Settings → Backup and transfer → Export my data**. You get a file named `Shallow-backup-YYYY-MM-DD.shallow`.
 2. Copy this file to the new PC (USB drive, cloud, email…) and install Shallow.
-3. On the new PC: **Settings → Backup and transfer → Import a backup** (*Paramètres → Sauvegarde et transfert → Importer une sauvegarde*).
+3. On the new PC: **Settings → Backup and transfer → Import a backup**.
 
 The file contains your settings, favorites, statuses, notes, collections, goals, playtime, history and the images you picked yourself. Downloaded artwork isn't included: Shallow fetches it again on its own.
 

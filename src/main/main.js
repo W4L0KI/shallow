@@ -5,8 +5,9 @@ const { pathToFileURL } = require('url');
 const { Library, importKey } = require('./library');
 const { STORES, refreshInstalledPrograms } = require('./stores');
 const { Launcher } = require('./launcher');
-const { fetchArt, steamSearch, sameEpisode, garbled, cleanDescription } = require('./metadata');
+const { fetchArt, steamSearch, sameEpisode, garbled, cleanDescription, steamDescriptions, wikipediaDescription } = require('./metadata');
 const { buildExport, parseExport } = require('./transfer');
+const { tr, lang, setLang, pickLang } = require('../renderer/i18n');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'media', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -168,7 +169,7 @@ async function rescan() {
   for (const g of library.list()) if (needsArt(g, sourcesChanged)) queueArt(g.id);
   queueImportedArt();
   if (sourcesChanged) library.updateSettings({ artVersion: ART_VERSION });
-  repairDescriptions();
+  repairDescriptions().then(translateDescriptions);
   return allGames();
 }
 
@@ -189,8 +190,40 @@ async function repairDescriptions() {
     descTried.add(g.id);
     const description = await cleanDescription(g.steamName || g.name).catch(() => null);
     if (description === null || !library.get(g.id)) continue;
-    send('game:updated', decorate(library.update(g.id, { description })));
+    send('game:updated', decorate(library.update(g.id, { description, descLang: lang() })));
   }
+}
+
+const systemLang = () => app.getPreferredSystemLanguages()[0] || app.getLocale();
+
+function applyLanguage() {
+  setLang(pickLang(library.settings.language, systemLang()));
+}
+
+// Descriptions downloaded in the other language (French before there was a choice): fetch them again
+// in the current one. A text that can't be found is kept as it is and tried again at the next start.
+const translateTried = new Set();
+async function translateDescriptions() {
+  const l = lang();
+  const todo = library.list().filter((g) => g.description && (g.descLang || 'fr') !== l && !translateTried.has(`${l}:${g.id}`));
+  if (!todo.length) return;
+  for (const g of todo) translateTried.add(`${l}:${g.id}`);
+  const store = (g, description) => {
+    // The language was changed again, or the game removed, in the meantime.
+    if (!description || lang() !== l || !library.get(g.id)) return;
+    send('game:updated', decorate(library.update(g.id, { description, descLang: l })));
+  };
+  const steam = todo.filter((g) => g.steamAppId);
+  const texts = await steamDescriptions(steam.map((g) => g.steamAppId), l);
+  for (const g of steam) store(g, texts.get(g.steamAppId));
+  // Not on Steam, or no store text of their own there (demos).
+  for (const g of todo.filter((x) => !texts.get(x.steamAppId))) {
+    if (lang() !== l) break;
+    const name = g.steamName || g.name;
+    store(g, g.coverSource === 'wikipedia' ? await wikipediaDescription(name, l) : await cleanDescription(name, l).catch(() => ''));
+  }
+  // Switched back before some answers came in: those games may be tried again.
+  if (lang() !== l) for (const g of todo) translateTried.delete(`${l}:${g.id}`);
 }
 
 // The renderer reports an image that failed to display: fetch it again, once per run.
@@ -204,6 +237,7 @@ function registerIpc() {
     settings: library.settings,
     sessions: library.sessions,
     version: app.getVersion(),
+    systemLang: systemLang(),
     stores: STORES.map(({ id, label }) => ({ id, label, setting: importKey(id) })),
   }));
   ipcMain.handle('session:update', (_e, id, patch) => library.updateSession(id, patch));
@@ -216,10 +250,10 @@ function registerIpc() {
 
   ipcMain.handle('game:launch', (_e, id, opts = {}) => {
     const g = library.get(id);
-    if (!g) return { ok: false, error: 'Jeu introuvable' };
+    if (!g) return { ok: false, error: tr('Jeu introuvable') };
     const viaLauncher = !(g.custom && g.custom.exe);
     const target = viaLauncher && g.launchUri ? null : viaLauncher && g.launchExe ? g.launchExe : g.exe;
-    if (target !== null && !fs.existsSync(target)) return { ok: false, error: `Exécutable introuvable :\n${target}` };
+    if (target !== null && !fs.existsSync(target)) return { ok: false, error: tr('Exécutable introuvable :\n{path}', { path: target }) };
     const res = launcher.launch(g);
     library.update(id, { lastPlayed: Date.now() });
     // In mode manette the full-screen window stays behind the game, like a console home screen:
@@ -241,8 +275,8 @@ function registerIpc() {
 
   ipcMain.handle('game:pickImage', async (_e, id, kind) => {
     const res = await dialog.showOpenDialog(win, {
-      title: kind === 'hero' ? "Choisir l'image de fond" : 'Choisir une cover',
-      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }],
+      title: tr(kind === 'hero' ? 'Choisir l’image de fond' : 'Choisir une cover'),
+      filters: [{ name: tr('Images'), extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }],
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -257,9 +291,9 @@ function registerIpc() {
   ipcMain.handle('game:pickExe', async (_e, id) => {
     const g = id && library.get(id);
     const res = await dialog.showOpenDialog(win, {
-      title: 'Choisir l’exécutable du jeu',
+      title: tr('Choisir l’exécutable du jeu'),
       defaultPath: g ? path.dirname(g.exe) : library.settings.roots[0],
-      filters: [{ name: 'Programmes', extensions: ['exe', 'bat', 'cmd', 'lnk', 'url'] }],
+      filters: [{ name: tr('Programmes'), extensions: ['exe', 'bat', 'cmd', 'lnk', 'url'] }],
       properties: ['openFile'],
     });
     return res.canceled ? null : res.filePaths[0];
@@ -267,8 +301,8 @@ function registerIpc() {
 
   ipcMain.handle('game:addManual', async () => {
     const res = await dialog.showOpenDialog(win, {
-      title: 'Ajouter un jeu',
-      filters: [{ name: 'Programmes', extensions: ['exe'] }],
+      title: tr('Ajouter un jeu'),
+      filters: [{ name: tr('Programmes'), extensions: ['exe'] }],
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -280,17 +314,24 @@ function registerIpc() {
 
   ipcMain.handle('steam:search', (_e, term) => steamSearch(term).catch(() => []));
 
-  ipcMain.handle('settings:update', (_e, patch) => library.updateSettings(patch));
+  ipcMain.handle('settings:update', (_e, patch) => {
+    const settings = library.updateSettings(patch);
+    if ('language' in patch) {
+      applyLanguage();
+      translateDescriptions();
+    }
+    return settings;
+  });
   ipcMain.handle('settings:pickRoot', async () => {
-    const res = await dialog.showOpenDialog(win, { title: 'Ajouter un dossier de jeux', properties: ['openDirectory'] });
+    const res = await dialog.showOpenDialog(win, { title: tr('Ajouter un dossier de jeux'), properties: ['openDirectory'] });
     return res.canceled ? null : res.filePaths[0];
   });
   ipcMain.handle('data:export', async () => {
     const day = new Date().toLocaleDateString('sv-SE'); // 2026-12-13
     const res = await dialog.showSaveDialog(win, {
-      title: 'Exporter les données de Shallow',
-      defaultPath: path.join(app.getPath('documents'), `Shallow-sauvegarde-${day}.shallow`),
-      filters: [{ name: 'Sauvegarde Shallow', extensions: ['shallow'] }],
+      title: tr('Exporter les données de Shallow'),
+      defaultPath: path.join(app.getPath('documents'), `${tr('Shallow-sauvegarde')}-${day}.shallow`),
+      filters: [{ name: tr('Sauvegarde Shallow'), extensions: ['shallow'] }],
     });
     if (res.canceled || !res.filePath) return null;
     library.saveNow();
@@ -300,9 +341,9 @@ function registerIpc() {
   });
   ipcMain.handle('data:import', async () => {
     const res = await dialog.showOpenDialog(win, {
-      title: 'Importer une sauvegarde Shallow',
+      title: tr('Importer une sauvegarde Shallow'),
       defaultPath: app.getPath('documents'),
-      filters: [{ name: 'Sauvegarde Shallow', extensions: ['shallow', 'json'] }],
+      filters: [{ name: tr('Sauvegarde Shallow'), extensions: ['shallow', 'json'] }],
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -313,6 +354,7 @@ function registerIpc() {
       return { error: err.message };
     }
     const { matched, waiting } = library.importData(data);
+    applyLanguage();
     // The imported settings may add game folders and launchers: scan with them.
     const games = await rescan();
     const still = new Set(library.pending.map((p) => p.id));
@@ -348,7 +390,7 @@ launcher.on('stopped', (id, seconds, start, { auto, seen, cancelled } = {}) => {
     if (!g) return;
     send('game:updated', decorate(g));
     if (cancelled) return;
-    send('toast', { type: 'error', title: 'Le jeu ne s’est pas lancé', text: `${(g.custom && g.custom.name) || !g.steamName || g.partialMatch ? g.name : g.steamName} n’a pas été détecté. Tu peux le relancer.` });
+    send('toast', { type: 'error', title: tr('Le jeu ne s’est pas lancé'), text: tr('{game} n’a pas été détecté. Tu peux le relancer.', { game: (g.custom && g.custom.name) || !g.steamName || g.partialMatch ? g.name : g.steamName }) });
     if (win && !win.isDestroyed() && win.isMinimized() && !launcher.runningIds().length) win.restore();
     return;
   }
@@ -361,11 +403,12 @@ launcher.on('stopped', (id, seconds, start, { auto, seen, cancelled } = {}) => {
   else if (win.isFullScreen()) win.focus(); // back to mode manette after Alt+F4 / quitting the game
 });
 launcher.on('persist', (running) => library.setRunning(running));
-launcher.on('error', (id, message) => send('toast', { type: 'error', text: `Impossible de lancer le jeu : ${message}` }));
+launcher.on('error', (id, message) => send('toast', { type: 'error', text: tr('Impossible de lancer le jeu : {error}', { error: message }) }));
 
 app.whenReady().then(() => {
   if (!primary) return;
   library = new Library(app.getPath('userData'));
+  applyLanguage();
   // Sessions left open by a crash or a PC turned off while playing: keep the time until the last check.
   for (const [id, s] of Object.entries(library.running)) {
     const seconds = Math.round((s.lastSeen - s.start) / 1000);
@@ -390,7 +433,7 @@ app.whenReady().then(() => {
   createWindow();
   win.webContents.once('did-finish-load', async () => {
     if (library.restoredFrom)
-      send('toast', { title: 'Bibliothèque restaurée', text: 'Ton fichier de données était revenu à une ancienne version : la copie de secours la plus récente a été remise.' });
+      send('toast', { title: tr('Bibliothèque restaurée'), text: tr('Ton fichier de données était revenu à une ancienne version : la copie de secours la plus récente a été remise.') });
     send('library:changed', await rescan());
   });
 });

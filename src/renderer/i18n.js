@@ -1,0 +1,318 @@
+// Interface language. The French text is the key: tr('Favoris') gives "Favoris" in French and
+// "Favorites" in English. Loaded by the renderer (global functions) and by the main process (require).
+(function (root) {
+  // A key can end with "|context" when the same French text needs two translations.
+  const EN = {
+    // Views, statuses, sorting
+    'Bibliothèque': 'Library',
+    'Favoris': 'Favorites',
+    'Récemment joués': 'Recently played',
+    'Jamais lancés': 'Never played',
+    'Masqués': 'Hidden',
+    'À faire': 'To play',
+    'Commencé': 'Started',
+    'Terminé': 'Finished',
+    'Abandonné': 'Dropped',
+    'Mes dossiers': 'My folders',
+    'Récents': 'Recent',
+    'Temps de jeu': 'Playtime',
+    'Ajoutés': 'Added',
+    'Tous les statuts': 'All statuses',
+    'Sans statut': 'No status',
+    'Tout': 'All',
+
+    // Sidebar, top bar
+    'Activité': 'Activity',
+    'Collections': 'Collections',
+    'Ajouter un jeu': 'Add a game',
+    'Paramètres': 'Settings',
+    'Rechercher un jeu…': 'Search for a game…',
+    'Mode manette (F11)': 'Controller mode (F11)',
+    'Mode manette': 'Controller mode',
+    'Réduire': 'Minimize',
+    'Agrandir': 'Maximize',
+    'Restaurer': 'Restore',
+    'Fermer': 'Close',
+    'Filtrer par statut': 'Filter by status',
+    'Taille des covers': 'Cover size',
+    'Jeux': 'Games',
+    'Jouées': 'Played',
+    'Ces 2 dernières semaines': 'Last 2 weeks',
+    'Clique sur {icon} pour épingler tes jeux préférés ici.': 'Click {icon} to pin your favorite games here.',
+    'Téléchargement des covers… {n}': 'Downloading covers… {n}',
+
+    // Dates and durations
+    "Aujourd'hui": 'Today',
+    'Aujourd’hui': 'Today',
+    'Hier': 'Yesterday',
+    'Il y a {n} jours': '{n} days ago',
+
+    // Game page and cards
+    'Jamais joué': 'Never played',
+    'En cours': 'Running',
+    'En cours…': 'Running…',
+    'Lancement…': 'Starting…',
+    'Lancement': 'Starting',
+    'Continuer': 'Continue',
+    'À découvrir': 'Discover',
+    'Jouer': 'Play',
+    'Favori': 'Favorite',
+    'Retirer des favoris': 'Remove from favorites',
+    'Ajouter aux favoris': 'Add to favorites',
+    'Notes et objectif': 'Notes and goal',
+    'Notes et objectif…': 'Notes and goal…',
+    'Ouvrir le dossier': 'Open folder',
+    'Plus d’options': 'More options',
+    'Résultats': 'Results',
+    'Aucun jeu trouvé': 'No games found',
+    'Rien ne correspond à « {q} ».': 'Nothing matches “{q}”.',
+    'Pas encore de favoris': 'No favorites yet',
+    'Survole une cover et clique sur le cœur.': 'Hover over a cover and click the heart.',
+    'Rien ici pour l’instant': 'Nothing here yet',
+    'Vérifie tes dossiers de jeux dans les paramètres.': 'Check your game folders in the settings.',
+
+    // Notes
+    'Notes': 'Notes',
+    'Objectif': 'Goal',
+    'ex : Finir l’histoire, platine, 100 %': 'e.g. Finish the story, platinum, 100%',
+    'heures': 'hours',
+    'Le temps visé affiche une barre de progression dans la fiche du jeu, calculée avec ton temps de jeu ({time} pour l’instant).':
+      'The target time shows a progress bar on the game’s page, based on your playtime ({time} so far).',
+    'Où tu en es, codes, astuces, choses à ne pas oublier…': 'Where you left off, codes, tips, things to remember…',
+    'Notes enregistrées': 'Notes saved',
+    'Annuler': 'Cancel',
+    'Enregistrer': 'Save',
+
+    // Menu and actions
+    'Forcer l’arrêt': 'Force quit',
+    'Annuler le lancement': 'Cancel launch',
+    'Statut': 'Status',
+    'Collections…': 'Collections…',
+    'Modifier…': 'Edit…',
+    'Re-télécharger les images': 'Download images again',
+    'Afficher dans la bibliothèque': 'Show in library',
+    'Masquer': 'Hide',
+    '{game} est déjà lancé': '{game} is already running',
+    '{game} est en train de se lancer…': '{game} is starting…',
+    'Lancement impossible': 'Could not start the game',
+    '{game} est masqué': '{game} is now hidden',
+    '{game} est de nouveau visible': '{game} is visible again',
+    'Recherche des images pour {game}…': 'Looking for images for {game}…',
+    '{game} ajouté à la bibliothèque': '{game} added to the library',
+    'Session terminée': 'Session finished',
+    'moins d’une minute': 'less than a minute',
+    'Ajouter une note': 'Add a note',
+
+    // Edit a game
+    'Modifier le jeu': 'Edit game',
+    'Nom affiché': 'Display name',
+    'Cover locale…': 'Local cover…',
+    'Fond local…': 'Local background…',
+    'Chercher les images sur Steam': 'Find images on Steam',
+    'Nom du jeu sur Steam': 'Game name on Steam',
+    'Chercher': 'Search',
+    'Recherche…': 'Searching…',
+    'Aucun résultat.': 'No results.',
+    'Exécutable': 'Executable',
+    'Parcourir…': 'Browse…',
+    'Arguments de lancement': 'Launch arguments',
+    'ex : -windowed -skipintro': 'e.g. -windowed -skipintro',
+    'Images de « {name} » en cours de téléchargement…': 'Downloading images for “{name}”…',
+    'Image de fond mise à jour': 'Background image updated',
+    'Modifications enregistrées': 'Changes saved',
+
+    // Collections
+    'Aucune collection pour l’instant. Crée la première ci-dessous.': 'No collections yet. Create the first one below.',
+    'Nouvelle collection': 'New collection',
+    'ex : Coop, À finir, Soirée entre potes': 'e.g. Co-op, To finish, Game night',
+    'Créer': 'Create',
+    'Terminé|bouton': 'Done',
+    'Renommer…': 'Rename…',
+    'Supprimer la collection': 'Delete collection',
+    'Collection « {name} » supprimée (les jeux restent dans ta bibliothèque)': 'Collection “{name}” deleted (the games stay in your library)',
+    'Renommer la collection': 'Rename collection',
+    'Renommer': 'Rename',
+
+    // Settings
+    'Langue (Language)': 'Language',
+    'Automatique': 'Automatic',
+    'Automatique suit la langue de Windows.': 'Automatic follows the Windows language.',
+    'Retirer': 'Remove',
+    'Aucun dossier': 'No folder',
+    'Dossiers de jeux': 'Game folders',
+    'Ajouter un dossier': 'Add a folder',
+    'Rescanner': 'Scan again',
+    'Chaque sous-dossier est considéré comme un jeu. L’exécutable principal est détecté automatiquement.':
+      'Each subfolder counts as one game. The main executable is detected automatically.',
+    'Launchers': 'Launchers',
+    '{n} jeu importé': '{n} game imported',
+    '{n} jeux importés': '{n} games imported',
+    'Aucun jeu détecté': 'No games found',
+    'Les jeux installés avec ces launchers sont ajoutés automatiquement et se lancent via leur launcher.':
+      'Games installed with these launchers are added automatically and start through their own launcher.',
+    'Dossiers ignorés': 'Ignored folders',
+    'Séparés par des virgules': 'Separated by commas',
+    'Couleur d’accent': 'Accent color',
+    'Réduire le launcher au lancement d’un jeu': 'Minimize Shallow when a game starts',
+    'Il réapparaît automatiquement quand tu quittes le jeu.': 'It comes back automatically when you quit the game.',
+    'Images': 'Images',
+    'Re-télécharger toutes les covers': 'Download all covers again',
+    'Les covers, fonds et logos viennent de Steam et du launcher Epic (Wikipédia en secours). Tes images personnalisées sont remplacées.':
+      'Covers, backgrounds and logos come from Steam and the Epic launcher (Wikipedia as a fallback). Your custom images are replaced.',
+    'Sauvegarde et transfert': 'Backup and transfer',
+    'Exporter mes données': 'Export my data',
+    'Importer une sauvegarde': 'Import a backup',
+    'Un seul fichier .shallow avec tes paramètres, favoris, statuts, notes, collections, objectifs, temps de jeu, historique et images perso. Pour changer de PC : exporte ici, puis importe sur l’autre. Les jeux pas encore installés récupèrent leurs données dès qu’ils apparaissent.':
+      'A single .shallow file with your settings, favorites, statuses, notes, collections, goals, playtime, history and custom images. To move to another PC: export here, then import there. Games that aren’t installed yet get their data back as soon as they show up.',
+    '{n} jeu trouvé': '{n} game found',
+    '{n} jeux trouvés': '{n} games found',
+    '{n} jeu dans la bibliothèque': '{n} game in the library',
+    '{n} jeux dans la bibliothèque': '{n} games in the library',
+    'Données exportées': 'Data exported',
+    '{n} jeu': '{n} game',
+    '{n} jeux': '{n} games',
+    '{n} session': '{n} session',
+    '{n} sessions': '{n} sessions',
+    '{games} et {sessions} dans {file}': '{games} and {sessions} in {file}',
+    'Import impossible': 'Import failed',
+    'Sauvegarde importée': 'Backup imported',
+    '{n} jeu retrouvé': '{n} game matched',
+    '{n} jeux retrouvés': '{n} games matched',
+    '{n} en attente d’installation': '{n} waiting to be installed',
+    'Téléchargement des images en cours…': 'Downloading images…',
+
+    // History
+    'Historique': 'History',
+    '7 derniers jours': 'Last 7 days',
+    '{diff} vs la semaine d’avant': '{diff} vs the week before',
+    'Série en cours': 'Current streak',
+    '{n} jour': '{n} day',
+    '{n} jours': '{n} days',
+    'Record : {n} jours': 'Best: {n} days',
+    'Jours d’affilée avec au moins une session': 'Days in a row with at least one session',
+    'Sessions sur 30 jours': 'Sessions in 30 days',
+    '{time} en moyenne': '{time} on average',
+    'Aucune pour l’instant': 'None yet',
+    'Rien joué ce mois-ci.': 'Nothing played this month.',
+    'Lance un jeu depuis Shallow : chaque session apparaîtra ici.': 'Start a game from Shallow: every session will show up here.',
+    '30 derniers jours': 'Last 30 days',
+    'Ce mois-ci': 'This month',
+    'Sessions récentes': 'Recent sessions',
+
+    // Recap
+    'Récap': 'Recap',
+    'Mois': 'Month',
+    'Année': 'Year',
+    'Précédent': 'Previous',
+    'Suivant': 'Next',
+    'Aucune session sur cette période. Joue un peu, ton récap se remplira tout seul.': 'No sessions in this period. Play a little and your recap will fill up on its own.',
+    'Ton jeu de l’année': 'Your game of the year',
+    'Ton jeu du mois': 'Your game of the month',
+    '{pct} % de ton temps de jeu': '{pct}% of your playtime',
+    '{n} jour de jeu': '{n} day played',
+    '{n} jours de jeu': '{n} days played',
+    'Sessions': 'Sessions',
+    'Jeux lancés': 'Games played',
+    'dont {n} découverte': 'including {n} new one',
+    'dont {n} découvertes': 'including {n} new ones',
+    'Que des habitués': 'All old favorites',
+    'Plus longue session': 'Longest session',
+    'Nuit': 'Night',
+    'Matin': 'Morning',
+    'Après-midi': 'Afternoon',
+    'Soirée': 'Evening',
+    'la nuit': 'at night',
+    'le matin': 'in the morning',
+    'l’après-midi': 'in the afternoon',
+    'en soirée': 'in the evening',
+    'Lun': 'Mon',
+    'Mar': 'Tue',
+    'Mer': 'Wed',
+    'Jeu': 'Thu',
+    'Ven': 'Fri',
+    'Sam': 'Sat',
+    'Dim': 'Sun',
+    'le lundi': 'on Mondays',
+    'le mardi': 'on Tuesdays',
+    'le mercredi': 'on Wednesdays',
+    'le jeudi': 'on Thursdays',
+    'le vendredi': 'on Fridays',
+    'le samedi': 'on Saturdays',
+    'le dimanche': 'on Sundays',
+    'Tes habitudes': 'Your habits',
+    'Surtout {slot}, {day}': 'Mostly {slot}, {day}',
+    'Classement': 'Ranking',
+    'Nouveau': 'New',
+
+    // Journal
+    'Journal': 'Journal',
+    '{n} note': '{n} note',
+    '{n} notes': '{n} notes',
+    'Toutes les sessions': 'All sessions',
+    'Avec une note': 'With a note',
+    'Aucune note pour l’instant. Ajoute-en une sous n’importe quelle session.': 'No notes yet. Add one under any session.',
+    'Ton journal se remplit à chaque session lancée depuis Shallow.': 'Your journal fills up with every session started from Shallow.',
+    'Afficher le jeu': 'Show the game',
+    'Ajouter une note sur cette session…': 'Add a note about this session…',
+
+    // Controller mode
+    'Entrée': 'Enter',
+    'Échap': 'Esc',
+    'Maj': 'Shift',
+    'Quitter': 'Exit',
+    'Mes jeux': 'My games',
+    'Tous les jeux': 'All games',
+    'Aucun jeu à afficher.': 'No games to show.',
+    '{time} de jeu': '{time} played',
+    'Manette {pad} détectée · {button} pour le mode manette': '{pad} controller detected · {button} for controller mode',
+
+    // Quick search
+    'Lancer un jeu, ouvrir une page…': 'Start a game, open a page…',
+    'naviguer': 'navigate',
+    'jouer': 'play',
+    'afficher': 'show',
+    'Aller à': 'Go to',
+    'Aucun résultat pour « {q} »': 'No results for “{q}”',
+
+    // Main process: dialogs and messages
+    'Jeu introuvable': 'Game not found',
+    'Exécutable introuvable :\n{path}': 'Executable not found:\n{path}',
+    'Choisir l’image de fond': 'Choose the background image',
+    'Choisir une cover': 'Choose a cover',
+    'Choisir l’exécutable du jeu': 'Choose the game’s executable',
+    'Programmes': 'Programs',
+    'Ajouter un dossier de jeux': 'Add a game folder',
+    'Exporter les données de Shallow': 'Export Shallow data',
+    'Shallow-sauvegarde': 'Shallow-backup',
+    'Sauvegarde Shallow': 'Shallow backup',
+    'Importer une sauvegarde Shallow': 'Import a Shallow backup',
+    'Le jeu ne s’est pas lancé': 'The game didn’t start',
+    '{game} n’a pas été détecté. Tu peux le relancer.': '{game} wasn’t detected. You can try again.',
+    'Impossible de lancer le jeu : {error}': 'Could not start the game: {error}',
+    'Bibliothèque restaurée': 'Library restored',
+    'Ton fichier de données était revenu à une ancienne version : la copie de secours la plus récente a été remise.':
+      'Your data file had gone back to an older version: the most recent backup was restored.',
+    'Ce fichier n’est pas une sauvegarde Shallow.': 'This file is not a Shallow backup.',
+    'Cette sauvegarde vient d’une version plus récente de Shallow : mets-le à jour d’abord.': 'This backup comes from a newer version of Shallow: update Shallow first.',
+  };
+
+  let current = 'fr';
+  const lang = () => current;
+  const setLang = (l) => (current = l === 'fr' ? 'fr' : 'en');
+  // The language picked in the settings, else the one of Windows (English when it isn't French).
+  const pickLang = (setting, system) => (setting === 'fr' || setting === 'en' ? setting : /^fr/i.test(system || '') ? 'fr' : 'en');
+  const locale = () => (current === 'fr' ? 'fr-FR' : 'en-US');
+
+  // Values are inserted as they are: escape them first when the text goes into HTML.
+  function tr(key, vars) {
+    const text = current === 'fr' || !(key in EN) ? key.split('|')[0] : EN[key];
+    return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text;
+  }
+
+  // "0 jeu" in French, "0 games" in English.
+  const trn = (n, one, many) => tr((current === 'fr' ? n < 2 : n === 1) ? one : many, { n });
+
+  const all = { tr, trn, lang, setLang, pickLang, locale };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { ...all, EN };
+  else Object.assign(root, all);
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -27,21 +27,21 @@
 
         <nav class="nav" id="nav"></nav>
 
-        <div class="side-title nav-title">Activité</div>
+        <div class="side-title nav-title" data-i18n>Activité</div>
         <nav class="nav" id="navActivity"></nav>
 
-        <div class="side-title nav-title" id="colTitle" hidden>Collections</div>
+        <div class="side-title nav-title" id="colTitle" data-i18n hidden>Collections</div>
         <nav class="nav nav-scroll" id="navCollections"></nav>
 
         <div class="side-section">
-          <div class="side-title">Favoris</div>
+          <div class="side-title" data-i18n>Favoris</div>
           <div class="fav-list" id="favList"></div>
         </div>
 
         <div class="side-bottom">
           <div class="side-stats" id="sideStats"></div>
-          <button class="side-btn" id="btnAdd" data-icon="plus">Ajouter un jeu</button>
-          <button class="side-btn" id="btnSettings" data-icon="settings">Paramètres</button>
+          <button class="side-btn" id="btnAdd" data-icon="plus"><span data-i18n>Ajouter un jeu</span></button>
+          <button class="side-btn" id="btnSettings" data-icon="settings"><span data-i18n>Paramètres</span></button>
         </div>
       </aside>
 
@@ -49,15 +49,15 @@
         <header class="topbar drag">
           <label class="search no-drag">
             <span data-icon="search"></span>
-            <input id="search" type="text" placeholder="Rechercher un jeu…" spellcheck="false" autocomplete="off" />
+            <input id="search" type="text" data-i18n-placeholder placeholder="Rechercher un jeu…" spellcheck="false" autocomplete="off" />
             <kbd>Ctrl F</kbd>
           </label>
-          <button class="top-btn no-drag" id="btnBigPicture" title="Mode manette (F11)" data-icon="gamepad"></button>
+          <button class="top-btn no-drag" id="btnBigPicture" data-i18n-title title="Mode manette (F11)" data-icon="gamepad"></button>
           <div class="top-progress" id="artProgress" hidden><span class="spinner"></span><span id="artProgressText"></span></div>
           <div class="win-controls no-drag">
-            <button id="winMin" title="Réduire"><svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg></button>
-            <button id="winMax" title="Agrandir"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" /></svg></button>
-            <button id="winClose" class="close" title="Fermer"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
+            <button id="winMin" data-i18n-title title="Réduire"><svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg></button>
+            <button id="winMax" data-i18n-title title="Agrandir"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" /></svg></button>
+            <button id="winClose" class="close" data-i18n-title title="Fermer"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
           </div>
         </header>
 
@@ -69,9 +69,9 @@
               <h2 id="libTitle">Bibliothèque</h2>
               <span class="lib-count" id="libCount"></span>
               <div class="lib-tools">
-                <select class="filter-select" id="statusFilter" title="Filtrer par statut"></select>
+                <select class="filter-select" id="statusFilter" data-i18n-title title="Filtrer par statut"></select>
                 <div class="segmented" id="sortSeg"></div>
-                <label class="size-slider" title="Taille des covers">
+                <label class="size-slider" data-i18n-title title="Taille des covers">
                   <span data-icon="grid"></span>
                   <input type="range" id="cardSize" min="140" max="280" step="10" />
                 </label>
@@ -95,12 +95,13 @@
 
     <div class="palette-backdrop" id="palette" hidden>
       <div class="palette">
-        <label class="palette-input"><span data-icon="search"></span><input id="paletteInput" type="text" placeholder="Lancer un jeu, ouvrir une page…" spellcheck="false" autocomplete="off" /><kbd>Échap</kbd></label>
+        <label class="palette-input"><span data-icon="search"></span><input id="paletteInput" type="text" data-i18n-placeholder placeholder="Lancer un jeu, ouvrir une page…" spellcheck="false" autocomplete="off" /><kbd data-i18n>Échap</kbd></label>
         <div class="palette-list" id="paletteList"></div>
-        <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span><span><kbd>↵</kbd> jouer</span><span><kbd>Maj</kbd><kbd>↵</kbd> afficher</span></div>
+        <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> <span data-i18n>naviguer</span></span><span><kbd>↵</kbd> <span data-i18n>jouer</span></span><span><kbd data-i18n>Maj</kbd><kbd>↵</kbd> <span data-i18n>afficher</span></span></div>
       </div>
     </div>
 
+    <script src="i18n.js"></script>
     <script src="icons.js"></script>
     <script src="app.js"></script>
     <script src="pages.js"></script>

@@ -321,6 +321,8 @@ img { -webkit-user-drag: none; }
 .seg-count { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .source-seg button.active .seg-count { background: rgba(var(--accent-rgb), .4); color: #fff; }
 
+.lang-seg { width: fit-content; }
+
 .size-slider { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .size-slider .ic { width: 15px; height: 15px; }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 96px; height: 4px; border-radius: 4px; background: var(--surface-3); outline: none; }

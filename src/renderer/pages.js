@@ -5,8 +5,10 @@ const dayStart = (ts) => new Date(new Date(ts).toDateString()).getTime();
 const fmtDur = (sec) => fmtPlaytime(sec) || '0 min';
 
 function fmtHours(sec) {
-  const h = Math.floor(sec / 3600);
-  const m = Math.round((sec % 3600) / 60);
+  const min = Math.round(sec / 60);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h && lang() === 'en') return m ? `${h}h\u00a0${m}m` : `${h}h`;
   return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`;
 }
 
@@ -40,10 +42,7 @@ function streaks() {
 }
 
 function fmtSessionDate(ts) {
-  const d = new Date(ts);
-  const day = fmtLastPlayed(ts);
-  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return `${day} · ${time}`;
+  return `${fmtLastPlayed(ts)} · ${fmtTime(ts)}`;
 }
 
 function gameThumb(g) {
@@ -64,12 +63,12 @@ function historyHtml() {
 
   const tiles = `
     <div class="tiles">
-      <div class="tile"><small>7 derniers jours</small><b>${fmtHours(weekSec)}</b>
-        <span>${prevWeek.length ? `${diff >= 0 ? '+' : '−'}${fmtHours(Math.abs(diff))} vs la semaine d’avant` : `${week.length} session${week.length > 1 ? 's' : ''}`}</span></div>
-      <div class="tile"><small>Série en cours</small><b>${current} jour${current > 1 ? 's' : ''}</b>
-        <span>${best > current ? `Record : ${best} jours` : 'Jours d’affilée avec au moins une session'}</span></div>
-      <div class="tile"><small>Sessions sur 30 jours</small><b>${month30.length}</b>
-        <span>${month30.length ? `${fmtDur(Math.round(sumSeconds(month30) / month30.length))} en moyenne` : 'Aucune pour l’instant'}</span></div>
+      <div class="tile"><small>${tr('7 derniers jours')}</small><b>${fmtHours(weekSec)}</b>
+        <span>${prevWeek.length ? tr('{diff} vs la semaine d’avant', { diff: `${diff >= 0 ? '+' : '−'}${fmtHours(Math.abs(diff))}` }) : trn(week.length, '{n} session', '{n} sessions')}</span></div>
+      <div class="tile"><small>${tr('Série en cours')}</small><b>${trn(current, '{n} jour', '{n} jours')}</b>
+        <span>${best > current ? tr('Record : {n} jours', { n: best }) : tr('Jours d’affilée avec au moins une session')}</span></div>
+      <div class="tile"><small>${tr('Sessions sur 30 jours')}</small><b>${month30.length}</b>
+        <span>${month30.length ? tr('{time} en moyenne', { time: fmtDur(Math.round(sumSeconds(month30) / month30.length)) }) : tr('Aucune pour l’instant')}</span></div>
     </div>`;
 
   // Bar chart, one bar per day over the last 30 days.
@@ -78,12 +77,12 @@ function historyHtml() {
   const max = Math.max(...perDay, 1);
   const bars = days
     .map((d, i) => {
-      const label = new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+      const label = fmtDate(d, { day: 'numeric', month: 'short' });
       const h = perDay[i] ? Math.max(4, (perDay[i] / max) * 100) : 0;
       return `<div class="bar ${d === today ? 'today' : ''}" title="${label} · ${fmtDur(perDay[i])}"><i style="height:${h}%"></i></div>`;
     })
     .join('');
-  const axisLabel = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const axisLabel = (d) => fmtDate(d, { day: 'numeric', month: 'short' });
 
   const monthStart = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime();
   const top = perGame(sessionsBetween(monthStart, now + 1)).slice(0, 6);
@@ -96,7 +95,7 @@ function historyHtml() {
             <div class="meter"><i style="width:${(sec / topMax) * 100}%"></i></div></div></button>`;
         })
         .join('')
-    : '<div class="panel-empty">Rien joué ce mois-ci.</div>';
+    : `<div class="panel-empty">${tr('Rien joué ce mois-ci.')}</div>`;
 
   const recent = [...state.sessions].reverse().filter((s) => state.games.has(s.game)).slice(0, 12);
   const recentHtml = recent.length
@@ -108,24 +107,24 @@ function historyHtml() {
             <span class="session-dur">${fmtDur(s.seconds)}</span></button>`;
         })
         .join('')
-    : `<div class="panel-empty">${icon('clock')}<div>Lance un jeu depuis Shallow : chaque session apparaîtra ici.</div></div>`;
+    : `<div class="panel-empty">${icon('clock')}<div>${tr('Lance un jeu depuis Shallow : chaque session apparaîtra ici.')}</div></div>`;
 
   return `
-    <div class="page-head"><h1>Historique</h1><span class="lib-count">${state.sessions.length} session${state.sessions.length > 1 ? 's' : ''}</span></div>
+    <div class="page-head"><h1>${tr('Historique')}</h1><span class="lib-count">${trn(state.sessions.length, '{n} session', '{n} sessions')}</span></div>
     ${tiles}
     <div class="hist-row">
       <div class="panel chart-panel">
-        <div class="panel-head"><h3>30 derniers jours</h3><span>${fmtHours(sumSeconds(month30))}</span></div>
+        <div class="panel-head"><h3>${tr('30 derniers jours')}</h3><span>${fmtHours(sumSeconds(month30))}</span></div>
         <div class="chart">${bars}</div>
-        <div class="chart-axis"><span>${axisLabel(days[0])}</span><span>${axisLabel(days[15])}</span><span>Aujourd’hui</span></div>
+        <div class="chart-axis"><span>${axisLabel(days[0])}</span><span>${axisLabel(days[15])}</span><span>${tr('Aujourd’hui')}</span></div>
       </div>
       <div class="panel top-panel">
-        <div class="panel-head"><h3>Ce mois-ci</h3></div>
+        <div class="panel-head"><h3>${tr('Ce mois-ci')}</h3></div>
         ${topHtml}
       </div>
     </div>
     <div class="panel">
-      <div class="panel-head"><h3>Sessions récentes</h3></div>
+      <div class="panel-head"><h3>${tr('Sessions récentes')}</h3></div>
       <div class="session-list">${recentHtml}</div>
     </div>`;
 }
@@ -141,24 +140,23 @@ function recapRange() {
     return { from: new Date(y, 0, 1).getTime(), to: new Date(y + 1, 0, 1).getTime(), label: String(y) };
   }
   const d = new Date(now.getFullYear(), now.getMonth() + recap.offset, 1);
-  const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const label = fmtDate(d, { month: 'long', year: 'numeric' });
   return { from: d.getTime(), to: new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(), label: label[0].toUpperCase() + label.slice(1) };
 }
 
 function recapHtml() {
   const { from, to, label } = recapRange();
   const list = sessionsBetween(from, to).filter((s) => state.games.has(s.game));
-  const unit = recap.mode === 'year' ? 'de l’année' : 'du mois';
   const head = `
-    <div class="page-head"><h1>Récap</h1>
+    <div class="page-head"><h1>${tr('Récap')}</h1>
       <div class="page-tools">
-        <div class="segmented">${[['month', 'Mois'], ['year', 'Année']].map(([m, l]) => `<button data-recap-mode="${m}" class="${recap.mode === m ? 'active' : ''}">${l}</button>`).join('')}</div>
-        <div class="period"><button data-recap-step="-1" title="Précédent">${icon('chevronLeft')}</button><b>${label}</b>
-          <button data-recap-step="1" title="Suivant" ${recap.offset >= 0 ? 'disabled' : ''}>${icon('chevronRight')}</button></div>
+        <div class="segmented">${[['month', tr('Mois')], ['year', tr('Année')]].map(([m, l]) => `<button data-recap-mode="${m}" class="${recap.mode === m ? 'active' : ''}">${l}</button>`).join('')}</div>
+        <div class="period"><button data-recap-step="-1" title="${tr('Précédent')}">${icon('chevronLeft')}</button><b>${label}</b>
+          <button data-recap-step="1" title="${tr('Suivant')}" ${recap.offset >= 0 ? 'disabled' : ''}>${icon('chevronRight')}</button></div>
       </div>
     </div>`;
   if (!list.length) {
-    return `${head}<div class="panel"><div class="panel-empty">${icon('sparkle')}<div>Aucune session sur cette période. Joue un peu, ton récap se remplira tout seul.</div></div></div>`;
+    return `${head}<div class="panel"><div class="panel-empty">${icon('sparkle')}<div>${tr('Aucune session sur cette période. Joue un peu, ton récap se remplira tout seul.')}</div></div></div>`;
   }
 
   const total = sumSeconds(list);
@@ -177,18 +175,18 @@ function recapHtml() {
       <div class="recap-art" style="background-image:url('${media(topGame.hero || topGame.cover)}')"></div>
       ${topGame.cover ? `<img class="recap-cover" src="${media(topGame.cover)}" alt="">` : ''}
       <div class="recap-text">
-        <small>Ton jeu ${unit}</small>
+        <small>${tr(recap.mode === 'year' ? 'Ton jeu de l’année' : 'Ton jeu du mois')}</small>
         <h2>${esc(title(topGame))}</h2>
-        <p>${fmtDur(topSec)} · ${Math.round((topSec / total) * 100)} % de ton temps de jeu</p>
+        <p>${fmtDur(topSec)} · ${tr('{pct} % de ton temps de jeu', { pct: Math.round((topSec / total) * 100) })}</p>
       </div>
     </div>`;
 
   const tiles = `
     <div class="tiles four">
-      <div class="tile"><small>Temps de jeu</small><b>${fmtHours(total)}</b><span>${activeDays} jour${activeDays > 1 ? 's' : ''} de jeu</span></div>
-      <div class="tile"><small>Sessions</small><b>${list.length}</b><span>${fmtDur(Math.round(total / list.length))} en moyenne</span></div>
-      <div class="tile"><small>Jeux lancés</small><b>${games.length}</b><span>${discovered.length ? `dont ${discovered.length} découverte${discovered.length > 1 ? 's' : ''}` : 'Que des habitués'}</span></div>
-      <div class="tile"><small>Plus longue session</small><b>${fmtHours(longest.seconds)}</b><span>${esc(title(state.games.get(longest.game)))}</span></div>
+      <div class="tile"><small>${tr('Temps de jeu')}</small><b>${fmtHours(total)}</b><span>${trn(activeDays, '{n} jour de jeu', '{n} jours de jeu')}</span></div>
+      <div class="tile"><small>${tr('Sessions')}</small><b>${list.length}</b><span>${tr('{time} en moyenne', { time: fmtDur(Math.round(total / list.length)) })}</span></div>
+      <div class="tile"><small>${tr('Jeux lancés')}</small><b>${games.length}</b><span>${discovered.length ? trn(discovered.length, 'dont {n} découverte', 'dont {n} découvertes') : tr('Que des habitués')}</span></div>
+      <div class="tile"><small>${tr('Plus longue session')}</small><b>${fmtHours(longest.seconds)}</b><span>${esc(title(state.games.get(longest.game)))}</span></div>
     </div>`;
 
   // When you play: time of day + weekday.
@@ -209,21 +207,21 @@ function recapHtml() {
 
   const habits = `
     <div class="panel">
-      <div class="panel-head"><h3>Tes habitudes</h3><span>Surtout ${slotNames[favSlot[0]]}, ${dayNames[favDay[0]]}</span></div>
+      <div class="panel-head"><h3>${tr('Tes habitudes')}</h3><span>${tr('Surtout {slot}, {day}', { slot: tr(slotNames[favSlot[0]]), day: tr(dayNames[favDay[0]]) })}</span></div>
       <div class="habits">
-        <div>${slots.map(([n, sec]) => `<div class="habit-row"><span>${n}</span><div class="meter"><i style="width:${(sec / slotMax) * 100}%"></i></div><small>${fmtHours(sec)}</small></div>`).join('')}</div>
-        <div class="week-bars">${weekdays.map(([n, sec]) => `<div class="bar" title="${n} · ${fmtDur(sec)}"><i style="height:${sec ? Math.max(4, (sec / wdMax) * 100) : 0}%"></i><small>${n}</small></div>`).join('')}</div>
+        <div>${slots.map(([n, sec]) => `<div class="habit-row"><span>${tr(n)}</span><div class="meter"><i style="width:${(sec / slotMax) * 100}%"></i></div><small>${fmtHours(sec)}</small></div>`).join('')}</div>
+        <div class="week-bars">${weekdays.map(([n, sec]) => `<div class="bar" title="${tr(n)} · ${fmtDur(sec)}"><i style="height:${sec ? Math.max(4, (sec / wdMax) * 100) : 0}%"></i><small>${tr(n)}</small></div>`).join('')}</div>
       </div>
     </div>`;
 
   const topMax = games[0][1];
   const top = `
     <div class="panel">
-      <div class="panel-head"><h3>Classement</h3><span>${games.length} jeu${games.length > 1 ? 'x' : ''}</span></div>
+      <div class="panel-head"><h3>${tr('Classement')}</h3><span>${trn(games.length, '{n} jeu', '{n} jeux')}</span></div>
       ${games.slice(0, 8).map(([id, sec], i) => {
         const g = state.games.get(id);
         return `<button class="top-row" data-id="${id}"><span class="rank">${i + 1}</span>${gameThumb(g)}<div><div class="top-line"><b>${esc(title(g))}</b>
-          ${discovered.some(([d]) => d === id) ? '<em class="new-tag">Nouveau</em>' : ''}<span>${fmtHours(sec)}</span></div>
+          ${discovered.some(([d]) => d === id) ? `<em class="new-tag">${tr('Nouveau')}</em>` : ''}<span>${fmtHours(sec)}</span></div>
           <div class="meter"><i style="width:${(sec / topMax) * 100}%"></i></div></div></button>`;
       }).join('')}
     </div>`;
@@ -242,15 +240,15 @@ function journalHtml() {
     .slice(0, 300);
   const withNotes = state.sessions.filter((s) => s.note).length;
   const head = `
-    <div class="page-head"><h1>Journal</h1><span class="lib-count">${withNotes} note${withNotes > 1 ? 's' : ''}</span>
+    <div class="page-head"><h1>${tr('Journal')}</h1><span class="lib-count">${trn(withNotes, '{n} note', '{n} notes')}</span>
       <div class="page-tools"><div class="segmented">
-        <button data-journal="all" class="${journal.onlyNotes ? '' : 'active'}">Toutes les sessions</button>
-        <button data-journal="notes" class="${journal.onlyNotes ? 'active' : ''}">Avec une note</button>
+        <button data-journal="all" class="${journal.onlyNotes ? '' : 'active'}">${tr('Toutes les sessions')}</button>
+        <button data-journal="notes" class="${journal.onlyNotes ? 'active' : ''}">${tr('Avec une note')}</button>
       </div></div>
     </div>`;
   if (!list.length) {
     return `${head}<div class="panel"><div class="panel-empty">${icon('note')}<div>${
-      journal.onlyNotes ? 'Aucune note pour l’instant. Ajoute-en une sous n’importe quelle session.' : 'Ton journal se remplit à chaque session lancée depuis Shallow.'
+      tr(journal.onlyNotes ? 'Aucune note pour l’instant. Ajoute-en une sous n’importe quelle session.' : 'Ton journal se remplit à chaque session lancée depuis Shallow.')
     }</div></div></div>`;
   }
 
@@ -260,19 +258,18 @@ function journalHtml() {
     if (!days.has(d)) days.set(d, []);
     days.get(d).push(s);
   }
-  const time = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const body = [...days.entries()]
     .map(([d, items]) => {
-      const label = new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: new Date(d).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+      const label = fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', year: new Date(d).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
       const rows = items
         .map((s) => {
           const g = state.games.get(s.game);
           return `<div class="journal-entry">
-            <button class="journal-thumb" data-id="${s.game}" title="Afficher le jeu">${gameThumb(g)}</button>
+            <button class="journal-thumb" data-id="${s.game}" title="${tr('Afficher le jeu')}">${gameThumb(g)}</button>
             <div class="journal-main">
               <div class="journal-line"><button class="journal-game" data-id="${s.game}">${esc(title(g))}</button>
-                <small>${time(s.start)} → ${time(s.start + s.seconds * 1000)}</small><span class="session-dur">${fmtDur(s.seconds)}</span></div>
-              <textarea class="journal-note" data-session="${s.id}" rows="1" placeholder="Ajouter une note sur cette session…" maxlength="1000">${esc(s.note || '')}</textarea>
+                <small>${fmtTime(s.start)} → ${fmtTime(s.start + s.seconds * 1000)}</small><span class="session-dur">${fmtDur(s.seconds)}</span></div>
+              <textarea class="journal-note" data-session="${s.id}" rows="1" placeholder="${tr('Ajouter une note sur cette session…')}" maxlength="1000">${esc(s.note || '')}</textarea>
             </div>
           </div>`;
         })
@@ -306,7 +303,7 @@ function mountJournal(page) {
       setTimeout(() => t.classList.remove('saved'), 900);
       const count = page.querySelector('.page-head .lib-count');
       const n = state.sessions.filter((x) => x.note).length;
-      if (count) count.textContent = `${n} note${n > 1 ? 's' : ''}`;
+      if (count) count.textContent = trn(n, '{n} note', '{n} notes');
     };
   });
   if (journal.focus) {

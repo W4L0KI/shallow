@@ -27,11 +27,11 @@ function padGlyph(btn) {
   }
   if (kind === 'ps') return `<i class="bp-btn ps ${btn}"><svg viewBox="0 0 24 24">${PS_SHAPES[btn]}</svg></i>`;
   if (kind === 'xbox') return `<i class="bp-btn xb ${btn}">${btn.toUpperCase()}</i>`;
-  return `<i class="bp-btn kb">${{ a: 'Entrée', b: 'Échap', y: 'F' }[btn]}</i>`;
+  return `<i class="bp-btn kb">${{ a: tr('Entrée'), b: tr('Échap'), y: 'F' }[btn]}</i>`;
 }
 
 function bpLegend() {
-  return `<span>${padGlyph('a')}Jouer</span><span>${padGlyph('y')}Favori</span><span>${padGlyph('b')}Quitter</span>`;
+  return `<span>${padGlyph('a')}${tr('Jouer')}</span><span>${padGlyph('y')}${tr('Favori')}</span><span>${padGlyph('b')}${tr('Quitter')}</span>`;
 }
 
 // Switch glyphs when another kind of controller is used.
@@ -47,15 +47,15 @@ function setPadKind(kind) {
 
 function bpShelves() {
   const games = [...state.games.values()].filter((g) => !g.hidden);
-  const byName = (a, b) => title(a).localeCompare(title(b), 'fr', { sensitivity: 'base' });
+  const byName = (a, b) => title(a).localeCompare(title(b), locale(), { sensitivity: 'base' });
   const from = (source) => games.filter((g) => (g.source || 'local') === source).sort(byName);
   const shelves = [
-    { label: 'Favoris', games: games.filter((g) => g.favorite).sort(byName) },
-    { label: 'Récents', games: games.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed) },
-    { label: 'Mes jeux', games: from('local') },
+    { label: tr('Favoris'), games: games.filter((g) => g.favorite).sort(byName) },
+    { label: tr('Récents'), games: games.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed) },
+    { label: tr('Mes jeux'), games: from('local') },
     ...(state.stores || []).map((s) => ({ label: s.label, games: from(s.id) })),
     ...allCollections().map((c) => ({ label: c, games: games.filter((g) => (g.collections || []).includes(c)).sort(byName) })),
-    { label: 'Tous les jeux', games: [...games].sort(byName) },
+    { label: tr('Tous les jeux'), games: [...games].sort(byName) },
   ];
   return shelves.filter((s) => s.games.length);
 }
@@ -68,7 +68,7 @@ function bpGame() {
 
 function bpClock() {
   const el = $('#bpClock');
-  if (el) el.textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (el) el.textContent = fmtTime(Date.now());
 }
 
 function bpCardArt(g) {
@@ -93,9 +93,9 @@ function renderBP() {
     <div class="bp-row" id="bpRow">${
       shelf
         ? shelf.games
-            .map((g, i) => `<button class="bp-card ${i === bp.index ? 'on' : ''}" data-i="${i}" data-id="${g.id}">${bpCardArt(g)}${g.running ? '<span class="card-badge">En cours</span>' : ''}</button>`)
+            .map((g, i) => `<button class="bp-card ${i === bp.index ? 'on' : ''}" data-i="${i}" data-id="${g.id}">${bpCardArt(g)}${g.running ? `<span class="card-badge">${tr('En cours')}</span>` : ''}</button>`)
             .join('')
-        : '<div class="bp-empty">Aucun jeu à afficher.</div>'
+        : `<div class="bp-empty">${tr('Aucun jeu à afficher.')}</div>`
     }</div>
     <footer class="bp-legend" id="bpLegend">${bpLegend()}</footer>`;
   bpClock();
@@ -148,7 +148,7 @@ function bpFocus(smooth = true) {
     }
   }
   const meta = [
-    g.running ? '<span class="live">En cours</span>' : g.launching ? 'Lancement…' : esc(fmtPlaytime(g.playtime) ? `${fmtPlaytime(g.playtime)} de jeu` : 'Jamais joué'),
+    g.running ? `<span class="live">${tr('En cours')}</span>` : g.launching ? tr('Lancement…') : esc(fmtPlaytime(g.playtime) ? tr('{time} de jeu', { time: fmtPlaytime(g.playtime) }) : tr('Jamais joué')),
     g.lastPlayed && esc(fmtLastPlayed(g.lastPlayed)),
     g.status && esc(statusLabel(g.status)),
   ].filter(Boolean);
@@ -182,7 +182,7 @@ function bpRefreshCard(id) {
   if (!bp.open) return;
   const g = state.games.get(id);
   const card = $('#bpRow') && $('#bpRow').querySelector(`.bp-card[data-id="${CSS.escape(id)}"]`);
-  if (g && card) card.innerHTML = `${bpCardArt(g)}${g.running ? '<span class="card-badge">En cours</span>' : ''}`;
+  if (g && card) card.innerHTML = `${bpCardArt(g)}${g.running ? `<span class="card-badge">${tr('En cours')}</span>` : ''}`;
   const focused = bpGame();
   if (focused && focused.id === id) bpFocus(false);
 }
@@ -211,7 +211,7 @@ async function bpLaunch(g) {
   layer.innerHTML = `
     <div class="bp-launch-bg" style="${g.hero ? `background-image:url('${media(g.hero)}')` : ''}"></div>
     <div class="bp-launch-cover">${bpCardArt(g)}</div>
-    <div class="bp-launch-text"><small>Lancement</small><b>${esc(title(g))}</b><div class="bp-launch-bar"><i></i></div></div>`;
+    <div class="bp-launch-text"><small>${tr('Lancement')}</small><b>${esc(title(g))}</b><div class="bp-launch-bar"><i></i></div></div>`;
   $('#bp').appendChild(layer);
   bp.launching = layer;
   const cover = layer.querySelector('.bp-launch-cover');
@@ -230,7 +230,7 @@ async function bpLaunch(g) {
   const res = await api.launch(g.id, { keepWindow: true });
   if (!res.ok) {
     bpEndLaunch();
-    return toast({ type: 'error', title: 'Lancement impossible', text: res.error });
+    return toast({ type: 'error', title: tr('Lancement impossible'), text: res.error });
   }
   // The game window takes over; the layer fades out behind it.
   setTimeout(bpEndLaunch, 3800);
@@ -250,7 +250,7 @@ async function bpAction(name) {
   if (name === 'back') return closeBigPicture();
   if (!g) return;
   if (name === 'play') {
-    if (g.running) return toast({ text: `${title(g)} est déjà lancé`, game: g });
+    if (g.running) return toast({ text: tr('{game} est déjà lancé', { game: title(g) }), game: g });
     bpLaunch(g);
   }
   if (name === 'fav') {
@@ -377,7 +377,7 @@ function bindBigPicture() {
   api.onGameUpdated((g) => g && bp.open && setTimeout(() => bpRefreshCard(g.id), 0));
   addEventListener('gamepadconnected', (e) => {
     setPadKind(padKind(e.gamepad));
-    toast({ text: `Manette ${bp.pad === 'ps' ? 'PlayStation' : 'Xbox'} détectée · ${bp.pad === 'ps' ? 'Options' : 'Start'} pour le mode manette` });
+    toast({ text: tr('Manette {pad} détectée · {button} pour le mode manette', bp.pad === 'ps' ? { pad: 'PlayStation', button: 'Options' } : { pad: 'Xbox', button: 'Start' }) });
   });
   bp.raf = requestAnimationFrame(pollPads);
 }
